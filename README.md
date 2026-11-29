@@ -216,7 +216,7 @@ For vulnerability reports, review our [Security Policy](SECURITY.md) or contact 
 - **Official Web Portal:** [https://winexcoin.com](https://winexcoin.com)
 - **Blockchain Explorer:** [https://winexcoin.com/explorer](https://winexcoin.com/explorer)
 - **Official X (Twitter):** [@winex_core](https://x.com/winex_core)
-- **Official Discord Community:** [https://discord.gg/pq3HV4jS](https://discord.gg/pq3HV4jS)
+- **Official Discord Community:** [https://discord.gg/wtkESssxGY](https://discord.gg/wtkESssxGY)
 - **Technical Whitepaper:** [WINEX Whitepaper v2.0](docs/WINEX_Whitepaper.md)
 - **Official Contact:** `founder@winexcoin.com` / `support@winexcoin.com`
 

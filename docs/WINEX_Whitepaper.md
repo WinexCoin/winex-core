@@ -314,7 +314,7 @@ All WINEX Core software—including the consensus engine, node daemon, wallet so
 | **GitHub Releases (Binaries)** | [https://github.com/WinexCoin/winex-core/releases](https://github.com/WinexCoin/winex-core/releases) |
 | **Official Contact** | `founder@winexcoin.com` |
 | **Official X (Twitter)** | [https://x.com/winex_core](https://x.com/winex_core) (`@winex_core`) |
-| **Official Discord** | [https://discord.gg/pq3HV4jS](https://discord.gg/pq3HV4jS) |
+| **Official Discord** | [https://discord.gg/wtkESssxGY](https://discord.gg/wtkESssxGY) |
 | **Genesis Vault Address** | `WNX5B15097CB2203643C472AB992FA9FB1A` |
 | **Circulating Supply API** | `https://winexcoin.com/api/circulating_supply` |
 | **Max Supply API (Plain Text)** | `https://winexcoin.com/api/supply/max/plain` |
