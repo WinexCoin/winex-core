@@ -207,7 +207,18 @@ The WINEX Core codebase has been engineered and audited with the following secur
 - **Memory Zeroization:** Sensitive cryptographic keys and seed phrases are purged with `zeroBytes()` and `zeroString()` upon lock, accompanied by garbage collection and OS memory return.
 - **Strict Input Limiting:** All HTTP body decoders utilize `http.MaxBytesReader` to defend against denial-of-service memory exhaustion.
 
-For vulnerability reports, review our [Security Policy](SECURITY.md) or contact `support@winexcoin.com`.
+For vulnerability reports, review our [Security Policy](SECURITY.md) or contact `support@winex_core.com`.
+
+---
+
+## Verified Channels & Community
+
+- **Official Web Portal:** [https://winexcoin.com](https://winexcoin.com)
+- **Blockchain Explorer:** [https://winexcoin.com/explorer](https://winexcoin.com/explorer)
+- **Official X (Twitter):** [@winex_core](https://x.com/winex_core)
+- **Official Discord Community:** [https://discord.gg/pq3HV4jS](https://discord.gg/pq3HV4jS)
+- **Technical Whitepaper:** [WINEX Whitepaper v2.0](docs/WINEX_Whitepaper.md)
+- **Official Contact:** `founder@winex_core.com` / `support@winex_core.com`
 
 ---
 

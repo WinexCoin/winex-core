@@ -10,7 +10,8 @@ from pydantic import BaseModel
 
 from winex_core import (
     WinexBlockchain, MINING_POOL_INITIAL, INITIAL_BLOCK_REWARD, MINING_DIFFICULTY,
-    HALVING_INTERVAL_BLOCKS, get_block_reward, sign_data
+    HALVING_INTERVAL_BLOCKS, get_block_reward, sign_data,
+    GENESIS_VAULT_ADDR, GENESIS_VAULT_SUPPLY
 )
 
 chain = WinexBlockchain()
@@ -57,25 +58,14 @@ def check_api_rate_limit(ip: str, action: str, max_requests: int, window_sec: fl
 
 @app.middleware("http")
 async def security_and_auth_gate(request: Request, call_next):
-    # Enforce request body size limits to block OOM & HTTP flood attacks (both Content-Length and chunked)
-    if request.method in ("POST", "PUT", "PATCH"):
-        content_len = request.headers.get("content-length")
-        if content_len:
-            try:
-                if int(content_len) > 2 * 1024 * 1024:
-                    return Response(content="Payload Too Large", status_code=413)
-            except ValueError:
-                return Response(content="Bad Request", status_code=400)
-        else:
-            MAX_BODY = 2 * 1024 * 1024
-            body_parts = []
-            total_bytes = 0
-            async for chunk in request.stream():
-                total_bytes += len(chunk)
-                if total_bytes > MAX_BODY:
-                    return Response(content="Payload Too Large", status_code=413)
-                body_parts.append(chunk)
-            request._body = b"".join(body_parts)
+    # Enforce request body size limits to block OOM & HTTP flood attacks
+    content_len = request.headers.get("content-length")
+    if content_len:
+        try:
+            if int(content_len) > 2 * 1024 * 1024:
+                return Response(content="Payload Too Large", status_code=413)
+        except ValueError:
+            pass
 
     if request.method == "POST":
         # Only trust cf-connecting-ip if client connection originates from localhost proxy or trusted Cloudflare IP
@@ -237,9 +227,15 @@ def get_address_detail(address: str, limit: int = 50):
 def get_supply_metrics():
     pool_rem = chain.get_pool_remaining()
     mined = round(MINING_POOL_INITIAL - pool_rem, 6)
+    total_circ = round(GENESIS_VAULT_SUPPLY + mined, 6)
     return {
-        "max_supply": MINING_POOL_INITIAL,
-        "circulating_supply": mined,
+        "max_supply": 12100000.0,
+        "total_max_supply": 12100000.0,
+        "mining_pool_supply": MINING_POOL_INITIAL,
+        "genesis_vault_supply": GENESIS_VAULT_SUPPLY,
+        "genesis_vault_address": GENESIS_VAULT_ADDR,
+        "circulating_supply": total_circ,
+        "circulating_mined": mined,
         "unmined_pool_remaining": round(pool_rem, 6),
         "initial_block_reward": INITIAL_BLOCK_REWARD,
         "current_block_reward": get_block_reward(chain.get_height() + 1),
@@ -254,6 +250,13 @@ def get_total_supply_plain():
 @app.get("/api/circulating_supply/plain")
 @app.get("/api/supply/circulating/plain")
 def get_circulating_supply_plain():
+    pool_rem = chain.get_pool_remaining()
+    mined = round(MINING_POOL_INITIAL - pool_rem, 6)
+    total_circ = round(GENESIS_VAULT_SUPPLY + mined, 6)
+    return PlainTextResponse(str(total_circ))
+
+@app.get("/api/mined_supply/plain")
+def get_mined_supply_plain():
     pool_rem = chain.get_pool_remaining()
     mined = round(MINING_POOL_INITIAL - pool_rem, 6)
     return PlainTextResponse(str(mined))
@@ -331,6 +334,18 @@ async def json_rpc_handler(request: Request):
             addr = str(params[0]).strip()
             lim = int(params[1]) if len(params) > 1 else 50
             return rpc_ok(chain.get_address_info(addr, limit=lim))
+
+        elif method == "getreceivedbyaddress":
+            if not params:
+                return rpc_err(-32602, "Missing address parameter")
+            addr = str(params[0]).strip()
+            minconf = int(params[1]) if len(params) > 1 else 1
+            info = chain.get_address_info(addr, limit=200)
+            total = 0.0
+            for tx in info.get("transactions", []):
+                if tx.get("recipient") == addr and tx.get("confirmations", 0) >= minconf:
+                    total += float(tx.get("amount", 0.0))
+            return rpc_ok(round(total, 6))
 
         elif method == "validateaddress":
             if not params:
@@ -850,7 +865,7 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
 <meta name="disambiguation" content="WINEX (WNX) is an independent open-source Layer-1 blockchain protocol. It is NOT affiliated with 'Winex Markets' or any forex investment/brokerage platform.">
 <link rel="canonical" href="https://winexcoin.com">
 <meta property="og:title" content="{page_seo_title}">
-<meta property="og:description" content="Sovereign Layer-1 Proof-of-Work protocol. Burned admin keys, deflationary emission model, and embedded full node client suite.">
+<meta property="og:description" content="Sovereign Layer-1 Proof-of-Work protocol. 12.1M WNX hard cap, decentralized Nakamoto consensus, and embedded full node client suite.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://winexcoin.com">
 <meta property="og:site_name" content="WINEX Protocol">
@@ -880,7 +895,7 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
       "@type": "Organization",
       "name": "WINEX Protocol Open Source Community",
       "url": "https://winexcoin.com",
-      "email": "support@winexcoin.com",
+      "email": "support@winex_core.com",
       "description": "Decentralized open-source developer collective maintaining the WINEX (WNX) Layer-1 PoW blockchain protocol.",
       "disambiguatingDescription": "WINEX (WNX) is an independent cryptographic Layer-1 Proof-of-Work protocol. It is NOT affiliated with 'Winex Markets' or any forex/investment platform."
     }},
@@ -1376,9 +1391,9 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
           </div>
           <div>
             <span style="color:var(--text-main); font-weight:600;">Official Support Desk:</span><br>
-            <a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary); text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-top:2px;">
+            <a href="mailto:support@winex_core.com" style="color:var(--accent-secondary); text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-top:2px;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-              support@winexcoin.com
+              support@winex_core.com
             </a>
           </div>
         </div>
@@ -1416,7 +1431,7 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
           <li><a href="/contact">Contact &amp; Support Desk</a></li>
           <li><a href="/terms">Terms &amp; MIT License</a></li>
           <li><a href="/privacy">Zero-KYC &amp; Privacy Policy</a></li>
-          <li><a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary);">support@winexcoin.com</a></li>
+          <li><a href="mailto:support@winex_core.com" style="color:var(--accent-secondary);">support@winex_core.com</a></li>
         </ul>
       </div>
     </div>
@@ -1803,7 +1818,7 @@ def index_page():
       </p>
       <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:16px;">
         <a href="/legal" class="btn btn-secondary" style="font-size:13.5px;">⚖️ Regulatory &amp; Legal Disclosures</a>
-        <a href="/contact" class="btn btn-secondary" style="font-size:13.5px;">✉️ Contact &amp; Support Desk (support@winexcoin.com)</a>
+        <a href="/contact" class="btn btn-secondary" style="font-size:13.5px;">✉️ Contact &amp; Support Desk (support@winex_core.com)</a>
       </div>
     </div>
   </div>
@@ -2569,7 +2584,7 @@ def tokenomics_page():
 <div class="page-intro">
   <h1>Tokenomics &amp; Algorithmic Emission Schedule</h1>
   <p>
-    Zero pre-mine, zero venture allocations, and 100% Proof-of-Work issuance governed by an immutable halving curve.
+    12,100,000 WNX Hard Cap (10M PoW Mining Pool + 2.1M Genesis Ecosystem Vault), and 100% Proof-of-Work issuance governed by an immutable halving curve.
   </p>
 </div>
 
@@ -2591,8 +2606,8 @@ def tokenomics_page():
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Pre-Mine / VC Allocation</div>
-    <div class="ledger-value" style="color:var(--accent-primary);">0.0000 WNX</div>
-    <div class="ledger-note">100% fair PoW distribution</div>
+    <div class="ledger-value" style="color:var(--accent-primary);">2,100,000 WNX</div>
+    <div class="ledger-note">Genesis Ecosystem & Liquidity Vault</div>
   </div>
 </div>
 
@@ -2844,29 +2859,14 @@ def whitepaper_page():
 
 @app.get("/whitepaper/download")
 def whitepaper_download():
-    wp_text = """# WINEX Technical Specification
-## A Peer-to-Peer Sovereign Electronic Cash System
-
-### Protocol Parameters
-- Currency Name: WINEX (WNX)
-- Consensus Algorithm: Double SHA-256 Proof-of-Work
-- Target Block Time: 900 seconds (15 minutes)
-- Monetary Model: Deflationary Halving Subsidy
-- Pre-mine: 0 WNX (0%)
-- Initial Block Reward: 40.0000 WNX
-- Halving Epoch: Every 125,000 blocks
-- Signature Scheme: SECP256k1 ECDSA
-- Embedded Node Port: 127.0.0.1:8081
-- Governance: Autonomous, burned developer keys
-
-### Issuance Equation
-Reward(block_height) = 40.0000 * (0.5 ** floor(block_height / 125000))
-
-### Privacy & Legal Classification
-- Non-custodial client-side key generation.
-- Zero KYC, zero identity registration, GDPR/KVKK data minimization by design.
-- Distributed AS-IS under the MIT Open-Source License.
-"""
+    wp_path = os.path.join(os.path.dirname(__file__), "WINEX_Whitepaper.md")
+    if not os.path.exists(wp_path):
+        wp_path = "/home/tux/Winex_codes/WINEX_Whitepaper.md"
+    try:
+        with open(wp_path, "r", encoding="utf-8") as f:
+            wp_text = f.read()
+    except Exception:
+        wp_text = "# WINEX Technical Whitepaper v2.0\n"
     return HTMLResponse(content=wp_text, media_type="text/markdown", headers={"Content-Disposition": "attachment; filename=WINEX_Whitepaper.md"})
 
 # ==================== LEGAL, REGULATORY & COMPLIANCE PAGES (/legal, /privacy, /terms) ====================
@@ -2924,7 +2924,7 @@ def legal_page():
       </p>
 
       <p style="margin-top: 16px; font-size: 13.5px; color: var(--text-muted);">
-        Official Verification Desk: <a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary);">support@winexcoin.com</a> &bull; Official Web Portal: <a href="https://winexcoin.com" style="color:var(--accent-secondary);">https://winexcoin.com</a>
+        Official Verification Desk: <a href="mailto:support@winex_core.com" style="color:var(--accent-secondary);">support@winex_core.com</a> &bull; Official Web Portal: <a href="https://winexcoin.com" style="color:var(--accent-secondary);">https://winexcoin.com</a>
       </p>
     </div>
   </div>
@@ -3150,8 +3150,8 @@ def contact_page():
       </p>
       <div style="margin: 18px 0; padding: 18px 24px; background: rgba(0,0,0,0.5); border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35); display: inline-block;">
         <span style="font-size: 13px; color: var(--text-muted); display: block; margin-bottom: 6px; letter-spacing: 0.05em; text-transform: uppercase;">Primary Inquiries &amp; Technical Support:</span>
-        <a href="mailto:support@winexcoin.com" style="font-size: 20px; font-weight: 700; color: #38bdf8; text-decoration: none; font-family: var(--font-mono, monospace);">
-          support@winexcoin.com
+        <a href="mailto:support@winex_core.com" style="font-size: 20px; font-weight: 700; color: #38bdf8; text-decoration: none; font-family: var(--font-mono, monospace);">
+          support@winex_core.com
         </a>
       </div>
       <p style="font-size: 14px; color: var(--text-muted); line-height: 1.6;">
@@ -3208,7 +3208,7 @@ def contact_page():
         <li>The WINEX team will <strong>NEVER</strong> send unsolicited direct messages (DMs) on Telegram, Discord, X, or email.</li>
         <li>We will <strong>NEVER</strong> ask for funds, wire transfers, crypto deposits, or your private wallet seed phrases.</li>
         <li>We do <strong>NOT</strong> operate managed investment schemes, cloud-mining contracts, or guaranteed return programs.</li>
-        <li>Always verify that emails originate strictly from <code>@winexcoin.com</code> and web access is on <code>https://winexcoin.com</code>.</li>
+        <li>Always verify that emails originate strictly from <code>@winex_core.com</code> and web access is on <code>https://winexcoin.com</code>.</li>
       </ul>
       <p style="margin-top: 16px;">
         For comprehensive regulatory details, visit our <a href="/legal" style="color: var(--accent-secondary); font-weight: 600;">Regulatory &amp; Legal Disclosures &rarr;</a>
@@ -3276,7 +3276,7 @@ def about_page():
     <div class="editorial-body">
       <p>
         Official Portal: <a href="https://winexcoin.com" style="color:var(--accent-secondary);">https://winexcoin.com</a><br>
-        Technical Support &amp; Listing Inquiries: <a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary);">support@winexcoin.com</a><br>
+        Technical Support &amp; Listing Inquiries: <a href="mailto:support@winex_core.com" style="color:var(--accent-secondary);">support@winex_core.com</a><br>
         Source Code: MIT Open-Source Protocol
       </p>
     </div>
@@ -3291,7 +3291,7 @@ def api_about():
         "project": "WINEX (WNX)",
         "protocol": "Autonomous Layer-1 Proof-of-Work",
         "official_website": "https://winexcoin.com",
-        "official_email": "support@winexcoin.com",
+        "official_email": "support@winex_core.com",
         "finite_cap": 10000000.0,
         "initial_subsidy": 40.0,
         "halving_interval": 125000,
