@@ -529,8 +529,8 @@ func main() {
 	printBanner(activeEngine, intensityLabel)
 
 	seedNodes := []string{
-		"http://127.0.0.1:8081",
 		"https://winexcoin.com",
+		"http://127.0.0.1:8081",
 	}
 	if nodeFlag != "" {
 		if !IsSafeMinerEndpoint(nodeFlag) {
@@ -806,6 +806,9 @@ func main() {
 	for range ticker.C {
 		currHashes := atomic.LoadUint64(&totalHashes)
 		currSolved := atomic.LoadUint64(&totalSolved)
+		if currHashes < lastHashes {
+			lastHashes = currHashes
+		}
 		hDiff := currHashes - lastHashes
 		lastHashes = currHashes
 		elapsed := time.Since(startTime).Truncate(time.Second)
