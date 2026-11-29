@@ -279,10 +279,10 @@ async def json_rpc_handler(request: Request):
     params = payload.get("params") or []
 
     def rpc_ok(res):
-        return {"jsonrpc": "2.0", "result": res, "id": req_id}
+        return {"jsonrpc": "2.0", "result": res, "error": None, "id": req_id}
 
     def rpc_err(code: int, msg: str):
-        return JSONResponse({"jsonrpc": "2.0", "error": {"code": code, "message": msg}, "id": req_id}, status_code=200)
+        return JSONResponse({"jsonrpc": "2.0", "result": None, "error": {"code": code, "message": msg}, "id": req_id}, status_code=404 if code == -32601 else (400 if code in (-32602, -32600, -32700) else 500))
 
     try:
         if method in ("getblockcount", "getheight"):
@@ -317,16 +317,44 @@ async def json_rpc_handler(request: Request):
             return rpc_ok(tx)
 
         elif method == "getbalance":
-            if not params:
-                return rpc_err(-32602, "Missing address parameter")
+            if not params or str(params[0]) == "*":
+                return rpc_ok(0.0)
             addr = str(params[0]).strip()
+            if not chain.validate_address(addr):
+                return rpc_err(-5, "Invalid WINEX address")
             info = chain.get_address_info(addr, limit=1)
-            return rpc_ok({
-                "address": addr,
-                "confirmed": info["confirmed_balance"],
-                "unconfirmed": info["unconfirmed_incoming"],
-                "spendable": info["spendable_balance"]
-            })
+            return rpc_ok(float(f"{info['spendable_balance']:.8f}"))
+
+        elif method == "getunconfirmedbalance":
+            if not params:
+                return rpc_ok(0.0)
+            info = chain.get_address_info(str(params[0]).strip(), limit=1)
+            return rpc_ok(float(f"{info['unconfirmed_incoming']:.8f}"))
+
+        elif method == "getblockchaininfo":
+            blks = chain.get_latest_blocks(1)
+            h = chain.get_height()
+            return rpc_ok({"chain": "main", "chain_id": "WINEX-MAINNET-1", "blocks": h, "headers": h,
+                           "bestblockhash": blks[0]["hash"] if blks else "", "initialblockdownload": False,
+                           "max_supply": 12100000.0, "target_block_time": 900})
+
+        elif method == "decoderawtransaction":
+            if not params or not isinstance(params[0], dict):
+                return rpc_err(-22, "TX decode failed: expected JSON transaction object")
+            return rpc_ok(params[0])
+
+        elif method == "getblocktemplate":
+            t = chain.get_mining_template()
+            t["algorithm"] = "double-sha256"
+            return rpc_ok(t)
+
+        elif method == "submitblock":
+            if not params or not isinstance(params[0], dict):
+                return rpc_err(-22, "submitblock expects {miner_address, block_index, nonce, timestamp, hash}")
+            b = params[0]
+            ok, msg = chain.verify_and_submit_block(str(b.get("miner_address", "")), int(b.get("block_index", 0)),
+                                                    int(b.get("nonce", 0)), float(b.get("timestamp", 0)), str(b.get("hash", "")))
+            return rpc_ok(None if ok else str(msg))
 
         elif method in ("getaddresshistory", "listtransactions"):
             if not params:

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -37,6 +39,53 @@ func writeJSON(w http.ResponseWriter, data interface{}, code int) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(data)
+}
+
+// amt formats satoshis as a fixed 8-decimal JSON number (never scientific notation).
+func amt(sat int64) json.Number {
+	neg := sat < 0
+	if neg {
+		sat = -sat
+	}
+	s := fmt.Sprintf("%d.%08d", sat/consensus.SatoshiPerCoin, sat%consensus.SatoshiPerCoin)
+	if neg {
+		s = "-" + s
+	}
+	return json.Number(s)
+}
+
+// parseAmount accepts float/int/numeric-string WNX values and returns satoshis.
+func parseAmount(v interface{}) (int64, bool) {
+	var f float64
+	switch x := v.(type) {
+	case float64:
+		f = x
+	case json.Number:
+		f, _ = x.Float64()
+	case string:
+		if _, err := fmt.Sscanf(strings.TrimSpace(x), "%f", &f); err != nil {
+			return 0, false
+		}
+	default:
+		return 0, false
+	}
+	if math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 || f > 12100000 {
+		return 0, false
+	}
+	return int64(math.Round(f * float64(consensus.SatoshiPerCoin))), true
+}
+
+// rpcAuthOK enforces HTTP Basic Auth when WINEX_RPC_USER/WINEX_RPC_PASS are set.
+func rpcAuthOK(r *http.Request) bool {
+	u, p := os.Getenv("WINEX_RPC_USER"), os.Getenv("WINEX_RPC_PASS")
+	if u == "" && p == "" {
+		return true
+	}
+	ru, rp, ok := r.BasicAuth()
+	if !ok {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(ru), []byte(u))&subtle.ConstantTimeCompare([]byte(rp), []byte(p)) == 1
 }
 
 func main() {
@@ -103,7 +152,10 @@ func main() {
 		st := engine.GetStatus()
 		writeJSON(w, map[string]interface{}{
 			"max_supply":             12100000.0,
-			"circulating_supply":     st["mining_pool_available"],
+			"circulating_supply":     float64(2100000) + (10000000 - st["mining_pool_available"].(float64)),
+			"total_max_supply":       12100000.0,
+			"mining_pool_supply":     10000000.0,
+			"genesis_vault_supply":   2100000.0,
 			"unmined_pool_remaining": st["pool_remaining"],
 			"initial_block_reward":   40.0,
 			"current_block_reward":   st["block_reward"],
@@ -112,33 +164,56 @@ func main() {
 	})
 
 	handleRPC := func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, map[string]interface{}{"result": nil, "error": map[string]interface{}{"code": -32600, "message": "POST required"}, "id": nil}, 405)
+			return
+		}
+		if !rpcAuthOK(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="winex-rpc"`)
+			writeJSON(w, map[string]interface{}{"result": nil, "error": map[string]interface{}{"code": -32600, "message": "Unauthorized"}, "id": nil}, 401)
+			return
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, 32768)
 		var req struct {
-			JSONRPC string        `json:"jsonrpc"`
-			Method  string        `json:"method"`
-			Params  []interface{} `json:"params"`
-			ID      interface{}   `json:"id"`
+			JSONRPC   string          `json:"jsonrpc"`
+			Method    string          `json:"method"`
+			Params    []interface{}   `json:"-"`
+			RawParams json.RawMessage `json:"params"`
+			ID        interface{}     `json:"id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "error": map[string]interface{}{"code": -32700, "message": "Parse error"}, "id": nil}, 400)
+			writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "result": nil, "error": map[string]interface{}{"code": -32700, "message": "Parse error"}, "id": nil}, 400)
 			return
+		}
+		if len(req.RawParams) > 0 && string(req.RawParams) != "null" {
+			if err := json.Unmarshal(req.RawParams, &req.Params); err != nil {
+				var obj map[string]interface{}
+				if json.Unmarshal(req.RawParams, &obj) == nil {
+					req.Params = []interface{}{obj}
+				} else {
+					writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "result": nil, "error": map[string]interface{}{"code": -32602, "message": "Invalid params"}, "id": req.ID}, 400)
+					return
+				}
+			}
 		}
 		method := strings.ToLower(strings.TrimSpace(req.Method))
 		rpcOK := func(res interface{}) {
-			writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "result": res, "id": req.ID}, 200)
+			writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "result": res, "error": nil, "id": req.ID}, 200)
 		}
 		rpcErr := func(code int, msg string) {
-			writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "error": map[string]interface{}{"code": code, "message": msg}, "id": req.ID}, 200)
+			status := 500
+			switch code {
+			case -32601:
+				status = 404
+			case -32602, -32600, -32700:
+				status = 400
+			}
+			writeJSON(w, map[string]interface{}{"jsonrpc": "2.0", "result": nil, "error": map[string]interface{}{"code": code, "message": msg}, "id": req.ID}, status)
 		}
 
 		switch method {
 		case "getblockcount", "getheight":
-			blks := engine.GetBlocks(1)
-			if len(blks) > 0 {
-				rpcOK(blks[0].Index + 1)
-			} else {
-				rpcOK(1)
-			}
+			rpcOK(engine.TipHeight())
 		case "getbestblockhash":
 			blks := engine.GetBlocks(1)
 			if len(blks) > 0 {
@@ -170,18 +245,18 @@ func main() {
 				return
 			}
 			rpcOK(map[string]interface{}{
-				"hash":          blk.Hash,
-				"confirmations": confs,
-				"size":          blk.TxCount*250 + 80,
-				"height":        blk.Index,
-				"version":       1,
-				"merkleroot":    blk.MerkleRoot,
-				"tx":            blk.Txs,
-				"time":          int64(blk.Timestamp),
-				"nonce":         blk.Nonce,
-				"difficulty":    blk.Difficulty,
+				"hash":              blk.Hash,
+				"confirmations":     confs,
+				"size":              blk.TxCount*250 + 80,
+				"height":            blk.Index,
+				"version":           1,
+				"merkleroot":        blk.MerkleRoot,
+				"tx":                blk.Txs,
+				"time":              int64(blk.Timestamp),
+				"nonce":             blk.Nonce,
+				"difficulty":        blk.Difficulty,
 				"previousblockhash": blk.PrevHash,
-				"miner":         blk.Miner,
+				"miner":             blk.Miner,
 			})
 		case "gettransaction", "getrawtransaction":
 			if len(req.Params) == 0 {
@@ -196,23 +271,33 @@ func main() {
 			}
 			rpcOK(txData)
 		case "getbalance":
-			if len(req.Params) == 0 {
-				// Exchange hot-wallet balance across all managed addresses
-				w := engine.GetWallet()
-				if w == nil {
-					rpcOK(0.0)
-					return
-				}
-				var totalSat int64
-				for _, a := range w.GetAddresses() {
-					totalSat += engine.GetBalanceLocked(a)
-				}
-				rpcOK(float64(totalSat) / float64(consensus.SatoshiPerCoin))
+			if len(req.Params) == 0 || fmt.Sprintf("%v", req.Params[0]) == "*" {
+				_, _, spendable, _ := engine.HotWalletBalances()
+				rpcOK(amt(spendable))
 				return
 			}
 			addr := strings.TrimSpace(fmt.Sprintf("%v", req.Params[0]))
+			if !consensus.ValidateAddress(addr) {
+				rpcErr(-5, "Invalid WINEX address")
+				return
+			}
 			bal := engine.GetBalance(addr)
-			rpcOK(bal["balance"])
+			rpcOK(amt(bal["balance_sat"].(int64)))
+		case "getunconfirmedbalance":
+			_, pin, _, _ := engine.HotWalletBalances()
+			rpcOK(amt(pin))
+		case "listunspent":
+			// Account-model chain: expose each wallet address balance as one synthetic unspent entry.
+			_, _, _, per := engine.HotWalletBalances()
+			tip, height, _, _ := engine.ChainSnapshot()
+			_ = tip
+			out := []map[string]interface{}{}
+			for a, b := range per {
+				if b[2] > 0 {
+					out = append(out, map[string]interface{}{"txid": "", "vout": 0, "address": a, "amount": amt(b[2]), "amount_sat": b[2], "confirmations": height + 1, "spendable": true, "solvable": true, "safe": true})
+				}
+			}
+			rpcOK(out)
 		case "getaddressbalance":
 			if len(req.Params) == 0 {
 				rpcErr(-32602, "Missing address parameter")
@@ -267,7 +352,7 @@ func main() {
 
 			txID, err := engine.SendFromWallet("", toAddr, amountSat, feeSat)
 			if err != nil {
-				rpcErr(-25, err.Error())
+				rpcErr(-6, err.Error())
 				return
 			}
 			rpcOK(txID)
@@ -296,7 +381,7 @@ func main() {
 			}
 			txID, err := engine.SendFromWallet(fromAddr, toAddr, amountSat, feeSat)
 			if err != nil {
-				rpcErr(-25, err.Error())
+				rpcErr(-6, err.Error())
 				return
 			}
 			rpcOK(txID)
@@ -339,6 +424,9 @@ func main() {
 						allTx = append(allTx, engine.GetAddressTransactions(a, limit)...)
 					}
 				}
+				if allTx == nil {
+					allTx = []map[string]interface{}{}
+				}
 				rpcOK(allTx)
 			}
 		case "validateaddress":
@@ -356,10 +444,106 @@ func main() {
 		case "getmininginfo":
 			rpcOK(engine.GetMiningTemplate())
 		case "getnetworkinfo", "getinfo":
-			rpcOK(engine.GetStatus())
+			st := engine.GetStatus()
+			st["version"] = 20600
+			st["subversion"] = "/WINEX:2.6.0/"
+			st["protocolversion"] = 1
+			st["connections"] = st["peer_count"]
+			st["networkactive"] = true
+			rpcOK(st)
 		case "getpeerinfo":
 			st := engine.GetStatus()
 			rpcOK(st["peers"])
+		case "sendmany":
+			// sendmany "" {"addr":amount,...} [minconf] [comment]
+			if len(req.Params) < 2 {
+				rpcErr(-32602, "Usage: sendmany <fromaccount> {address:amount,...}")
+				return
+			}
+			dests, ok := req.Params[1].(map[string]interface{})
+			if !ok || len(dests) == 0 {
+				rpcErr(-32602, "Second parameter must be an object of address:amount")
+				return
+			}
+			type pay struct {
+				addr string
+				sat  int64
+			}
+			var pays []pay
+			for a, v := range dests {
+				sat, ok := parseAmount(v)
+				if !ok || !consensus.ValidateAddress(a) {
+					rpcErr(-3, "Invalid address or amount in sendmany: "+a)
+					return
+				}
+				pays = append(pays, pay{a, sat})
+			}
+			sort.Slice(pays, func(i, j int) bool { return pays[i].addr < pays[j].addr })
+			var txids []string
+			for _, p := range pays {
+				id, err := engine.SendFromWallet("", p.addr, p.sat, 0)
+				if err != nil {
+					rpcErr(-6, err.Error())
+					return
+				}
+				txids = append(txids, id)
+			}
+			if len(txids) == 1 {
+				rpcOK(txids[0])
+			} else {
+				rpcOK(txids)
+			}
+		case "decoderawtransaction":
+			if len(req.Params) == 0 {
+				rpcErr(-32602, "Missing transaction parameter")
+				return
+			}
+			var obj map[string]interface{}
+			switch v := req.Params[0].(type) {
+			case map[string]interface{}:
+				obj = v
+			case string:
+				if err := json.Unmarshal([]byte(v), &obj); err != nil {
+					rpcErr(-22, "TX decode failed: expected JSON-encoded WINEX transaction")
+					return
+				}
+			}
+			if obj == nil {
+				rpcErr(-22, "TX decode failed")
+				return
+			}
+			rpcOK(obj)
+		case "getblockchaininfo":
+			tip, height, tm, mp := engine.ChainSnapshot()
+			rpcOK(map[string]interface{}{"chain": "main", "chain_id": consensus.ChainID, "blocks": height, "headers": height, "bestblockhash": tip, "mediantime": int64(tm), "difficulty": consensus.DefaultDifficulty, "initialblockdownload": false, "pruned": false, "mempool_size": mp, "max_supply": amt(consensus.MaxSupplySat), "target_block_time": consensus.TargetBlockTime})
+		case "getblocktemplate":
+			t := engine.GetMiningTemplate()
+			t["height"] = t["block_index"]
+			t["previousblockhash"] = t["prev_hash"]
+			t["coinbasevalue"] = t["reward_sat"]
+			t["curtime"] = time.Now().Unix()
+			t["algorithm"] = "double-sha256"
+			t["longpollid"] = fmt.Sprintf("%v", t["prev_hash"])
+			rpcOK(t)
+		case "submitblock":
+			// BIP22 semantics: null on success, reason string on rejection.
+			var p map[string]interface{}
+			if len(req.Params) > 0 {
+				p, _ = req.Params[0].(map[string]interface{})
+			}
+			if p == nil {
+				rpcErr(-22, "submitblock expects an object {miner_address, block_index, nonce, timestamp, hash}")
+				return
+			}
+			num := func(k string) float64 { f, _ := p[k].(float64); return f }
+			miner, _ := p["miner_address"].(string)
+			hash, _ := p["hash"].(string)
+			ok, msg := engine.SubmitBlock(miner, int64(num("block_index")), int64(num("nonce")), num("timestamp"), hash)
+			if ok {
+				rpcOK(nil)
+			} else {
+				rpcOK(msg)
+			}
 		default:
 			rpcErr(-32601, "Method not found or unsupported")
 		}
