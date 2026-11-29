@@ -93,6 +93,10 @@ func main() {
 	var host = flag.String("host", "127.0.0.1", "Node listen address (use 0.0.0.0 for public relay)")
 	var daemon = flag.Bool("daemon", false, "Run as headless background P2P daemon (suppresses interactive terminal clear)")
 	var bootstrap = flag.String("bootstrap", "https://winexcoin.com", "Comma-separated HTTPS bootstrap seeds")
+	var syncPeers = flag.String("sync-peer", "", "Comma-separated peer base URLs to sync the chain from (http/https). Defaults to the bootstrap seeds")
+	var syncEvery = flag.Duration("sync-interval", 60*time.Second, "Peer chain sync interval")
+	var stratumAddr = flag.String("stratum", "", "Enable Stratum v1 server on this address, e.g. 0.0.0.0:3333")
+	var stratumShareBits = flag.Int("stratum-share-bits", 24, "Share difficulty in leading zero bits for Stratum workers")
 	flag.Parse()
 
 	if !*daemon {
@@ -119,6 +123,24 @@ func main() {
 		log.Printf("==> Exchange Hot-Wallet subsystem initialized: %s (%d keys loaded)", walletPath, len(nodeWallet.GetAddresses()))
 	} else {
 		log.Printf("==> Warning: Could not initialize node hot-wallet: %v", err)
+	}
+
+	peerList := seeds
+	if strings.TrimSpace(*syncPeers) != "" {
+		peerList = nil
+		for _, p := range strings.Split(*syncPeers, ",") {
+			if p = strings.TrimSpace(p); strings.HasPrefix(p, "http://") || strings.HasPrefix(p, "https://") {
+				peerList = append(peerList, p)
+			}
+		}
+	}
+	engine.StartSyncLoop(peerList, *syncEvery, log.Printf, make(chan struct{}))
+	if *stratumAddr != "" {
+		go func() {
+			if err := consensus.RunStratum(engine, *stratumAddr, *stratumShareBits, log.Printf); err != nil {
+				log.Printf("stratum stopped: %v", err)
+			}
+		}()
 	}
 
 	// Autonomous Decentralized NAT Traversal & Auto-Discovery

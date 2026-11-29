@@ -90,7 +90,7 @@ func TestReplayAndVerifyLedgerTamperDetection(t *testing.T) {
 
 	// Mine a valid Block #1
 	prevHash := GenesisHash
-	merkle := ComputeMerkleRoot([]Transaction{})
+	merkle := BlockMerkleRoot(1, nil)
 	minerAddr := "WNXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	ts := float64(time.Now().Unix())
 
@@ -171,7 +171,7 @@ func TestSubmitBlockPersistenceFailureRollback(t *testing.T) {
 
 	minerAddr := "WNXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	prevHash := GenesisHash
-	merkle := ComputeMerkleRoot([]Transaction{})
+	merkle := BlockMerkleRoot(1, nil)
 	ts := float64(time.Now().Unix())
 
 	targetInt, _ := new(big.Int).SetString(testTarget, 16)

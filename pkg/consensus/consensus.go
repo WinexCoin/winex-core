@@ -53,6 +53,9 @@ type Transaction struct {
 	Timestamp int64  `json:"timestamp"`
 	Signature string `json:"signature"`
 	PublicKey string `json:"public_key"`
+	// TimestampF preserves the sub-second float timestamp of legacy (v1 network) transactions.
+	// Legacy transactions have Nonce == 0 and carry their original network TxID.
+	TimestampF float64 `json:"timestamp_f,omitempty"`
 }
 
 // CanonicalTxPayload builds the deterministic signing string
