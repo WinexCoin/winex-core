@@ -36,13 +36,45 @@ MIN_DIFFICULTY_TARGET = "0000fffffffffffffffffffffffffffffffffffffffffffffffffff
 RETARGET_WINDOW = 20        # Retarget evaluation window
 MAX_REORG_DEPTH = 10        # Deep reorganization protection against 51% attacks
 
-def get_block_reward(block_index: int) -> float:
+# ==================== HARD FORK v4.1.0 (90-second blocks) ====================
+# Activation height. Blocks below it keep every legacy rule; blocks at/above it use the rules
+# below. Must be identical to consensus.ForkV41Height in pkg/consensus/fork_v41.go.
+FORK_V41_HEIGHT = 1200
+V41_TARGET_BLOCK_TIME = 90          # seconds
+V41_REWARD_SAT = 4 * 100_000_000    # 4.0 WNX (1/10 of 40 WNX: same emission per unit of time)
+V41_BLOCKS_PER_LEGACY_BLOCK = 10    # 900s / 90s
+V41_LWMA_WINDOW = 30                # blocks
+V41_DECAY_START = 180               # seconds since parent before the target starts easing
+V41_DECAY_STEP = 30                 # target doubles every 30s after V41_DECAY_START
+V41_FLOOR_AFTER = 360               # seconds since parent: minimum difficulty
+V41_MAX_FUTURE_DRIFT = 120          # seconds
+V41_MTP_WINDOW = 11                 # blocks for median-time-past
+SATOSHI_PER_COIN = 100_000_000
+LEGACY_INITIAL_REWARD_SAT = 40 * SATOSHI_PER_COIN
+
+
+def block_reward_sat(block_index: int) -> int:
+    """Block subsidy in satoshis (pre-fork: legacy rule; post-fork: 4 WNX, halving every 1,250,000 blocks).
+
+    Post-fork heights are mapped to a legacy-equivalent height so that halving eras start at the
+    same point in time and total PoW emission stays capped at 10,000,000 WNX.
+    """
     if block_index <= 0:
-        return 0.0
-    era = (block_index - 1) // HALVING_INTERVAL_BLOCKS
-    if era >= 20:
-        return 0.0
-    return round(INITIAL_BLOCK_REWARD / (2 ** era), 6)
+        return 0
+    if block_index < FORK_V41_HEIGHT:
+        era = (block_index - 1) // HALVING_INTERVAL_BLOCKS
+        if era >= 20:
+            return 0
+        return LEGACY_INITIAL_REWARD_SAT >> era
+    equiv = FORK_V41_HEIGHT + (block_index - FORK_V41_HEIGHT) // V41_BLOCKS_PER_LEGACY_BLOCK
+    era = (equiv - 1) // HALVING_INTERVAL_BLOCKS
+    if era >= 64:
+        return 0
+    return V41_REWARD_SAT >> era
+
+
+def get_block_reward(block_index: int) -> float:
+    return round(block_reward_sat(block_index) / SATOSHI_PER_COIN, 8)
 
 # Scarcity Dynamic Difficulty Algorithm (Bitcoin Difficulty Model)
 # Calibrated for baseline 60-120 seconds target block time on normal CPU/GPU compute (~16-32 Million hashes)
@@ -56,6 +88,84 @@ def calculate_dynamic_target(pool_remaining: float) -> Tuple[str, float]:
     target_int = int(BASE_TARGET_INT / multiplier)
     target_hex = hex(target_int)[2:].zfill(64)
     return target_hex, multiplier
+
+
+MIN_DIFFICULTY_TARGET_INT = int(MIN_DIFFICULTY_TARGET, 16)
+V41_INITIAL_TARGET_INT = BASE_TARGET_INT // 30   # legacy base // 300, ten times easier for 90s blocks
+
+
+def legacy_current_target(pool_remaining: float, recent_ts: List[float], now: float) -> Tuple[str, float]:
+    """Pre-fork live target. recent_ts: timestamps of the last (up to) 8 blocks, newest first."""
+    base_target_hex, base_mult = calculate_dynamic_target(pool_remaining)
+    base_int = int(base_target_hex, 16)
+    if not recent_ts:
+        return base_target_hex, base_mult
+    elapsed_since_last = max(0.0, now - recent_ts[0])
+    # 45 minutes without a block: minimum difficulty so the next block is found right away.
+    if elapsed_since_last >= AUTO_BLOCK_AFTER:
+        return MIN_DIFFICULTY_TARGET, 0.01
+    active_deltas = []
+    for i in range(len(recent_ts) - 1):
+        d = recent_ts[i] - recent_ts[i + 1]
+        if d > 0:
+            active_deltas.append(d)
+    if elapsed_since_last > TARGET_BLOCK_TIME:
+        active_deltas.append(elapsed_since_last)
+    avg_interval = sum(active_deltas) / len(active_deltas) if active_deltas else TARGET_BLOCK_TIME
+    ratio = max(1e-18, min(4.0, avg_interval / TARGET_BLOCK_TIME))
+    if elapsed_since_last > TARGET_BLOCK_TIME:
+        ratio = min(16.0, ratio * (elapsed_since_last / TARGET_BLOCK_TIME))
+    adjusted_int = min(MIN_DIFFICULTY_TARGET_INT, max(1, int((base_int // 300) * ratio)))
+    return hex(adjusted_int)[2:].zfill(64), round(base_mult / max(0.001, ratio), 2)
+
+
+def v41_next_base_target(window_ts: List[float], window_bases: List[int]) -> int:
+    """LWMA base target for the next post-fork block (integer-only, Go parity).
+
+    window_ts:    timestamps of blocks h-k-1 .. h-1 (k+1 values, oldest first)
+    window_bases: base targets of blocks h-k .. h-1 (k values, oldest first); k == 0 at the fork height.
+    """
+    k = len(window_bases)
+    if k == 0:
+        return V41_INITIAL_TARGET_INT
+    assert len(window_ts) == k + 1
+    weighted = 0
+    for i in range(1, k + 1):
+        st = math.floor(window_ts[i]) - math.floor(window_ts[i - 1])
+        st = max(1, min(6 * V41_TARGET_BLOCK_TIME, st))
+        weighted += i * st
+    total = sum(window_bases)
+    nxt = (total * weighted * 2) // (k * k * (k + 1) * V41_TARGET_BLOCK_TIME)
+    return max(1, min(MIN_DIFFICULTY_TARGET_INT, nxt))
+
+
+def v41_required_target(base: int, block_ts: float, parent_ts: float) -> int:
+    """Emergency decay: after 180s the target doubles every 30s; at >=360s it is the minimum-difficulty cap."""
+    dt = math.floor(block_ts) - math.floor(parent_ts)
+    if dt >= V41_FLOOR_AFTER:
+        return MIN_DIFFICULTY_TARGET_INT
+    if dt > V41_DECAY_START:
+        shift = (dt - V41_DECAY_START + V41_DECAY_STEP - 1) // V41_DECAY_STEP
+        return min(MIN_DIFFICULTY_TARGET_INT, base << shift)
+    return base
+
+
+def v41_median_time_past(ts: List[float]) -> float:
+    s = sorted(ts[-V41_MTP_WINDOW:])
+    return s[len(s) // 2]
+
+
+def v41_check_timestamp(block_ts: float, prev_ts: List[float], now: float) -> Optional[str]:
+    """prev_ts: timestamps of the parent blocks, oldest first. Returns an error string or None."""
+    if prev_ts and block_ts <= v41_median_time_past(prev_ts):
+        return "Block timestamp must be greater than median-time-past."
+    if block_ts > now + V41_MAX_FUTURE_DRIFT:
+        return "Block timestamp is too far in the future."
+    return None
+
+
+def fmt_target(t: int) -> str:
+    return hex(t)[2:].zfill(64)
 
 BOOTSTRAP_SEEDS = [
     "https://winexcoin.com"
@@ -326,57 +436,70 @@ class WinexBlockchain:
             )
 
     def calculate_current_target(self, pool_remaining: float) -> Tuple[str, float]:
-        base_target_hex, base_mult = calculate_dynamic_target(pool_remaining)
-        base_int = int(base_target_hex, 16)
+        """Target for the next block if it were stamped now."""
+        last = self.conn.execute("SELECT block_index FROM blocks ORDER BY block_index DESC LIMIT 1").fetchone()
+        if not last:
+            return calculate_dynamic_target(pool_remaining)
+        return self.expected_target(last[0] + 1, time.time(), pool_remaining)
 
+    def expected_target(self, block_index: int, block_ts: float, pool_remaining: float) -> Tuple[str, float]:
+        """Required PoW target for `block_index` stamped with `block_ts` (fork-aware)."""
+        if block_index < FORK_V41_HEIGHT:
+            rows = self.conn.execute(
+                "SELECT timestamp FROM blocks WHERE block_index < ? ORDER BY block_index DESC LIMIT 8",
+                (block_index,)).fetchall()
+            return legacy_current_target(pool_remaining, [float(r[0]) for r in rows], time.time())
+        base = self._v41_base_target(block_index)
+        parent = self.conn.execute("SELECT timestamp FROM blocks WHERE block_index = ?", (block_index - 1,)).fetchone()
+        req = v41_required_target(base, block_ts, float(parent[0]))
+        return fmt_target(req), round(V41_INITIAL_TARGET_INT / req, 2)
+
+    def check_block_timestamp(self, block_index: int, block_ts: float) -> Optional[str]:
+        """Post-fork timestamp rules (median-time-past, max 120s future drift). Legacy blocks: None."""
+        if block_index < FORK_V41_HEIGHT:
+            return None
+        rows = self.conn.execute(
+            "SELECT timestamp FROM blocks WHERE block_index < ? ORDER BY block_index DESC LIMIT ?",
+            (block_index, V41_MTP_WINDOW)).fetchall()
+        return v41_check_timestamp(block_ts, [float(r[0]) for r in reversed(rows)], time.time())
+
+    def _v41_base_target(self, h: int) -> int:
+        """LWMA base target of post-fork block h, computed incrementally and cached by parent hash."""
+        if h <= FORK_V41_HEIGHT:
+            return V41_INITIAL_TARGET_INT
+        cache = self.__dict__.setdefault("_v41_cache", {})  # height -> (parent_hash, base)
         cur = self.conn.cursor()
-        cur.execute("SELECT block_index, timestamp FROM blocks ORDER BY block_index DESC LIMIT 8")
-        rows = cur.fetchall()
-        if not rows:
-            return base_target_hex, base_mult
 
-        now = time.time()
-        last_ts = rows[0]["timestamp"]
-        elapsed_since_last = max(0.0, now - last_ts)
+        def fetch(lo):
+            rows = cur.execute(
+                "SELECT block_index, hash, timestamp FROM blocks WHERE block_index >= ? AND block_index < ? ORDER BY block_index",
+                (lo, h)).fetchall()
+            return {r[0]: (r[1], float(r[2])) for r in rows}
 
-        # 45 minutes without a block: minimum difficulty so the next block is found right away.
-        if elapsed_since_last >= AUTO_BLOCK_AFTER:
-            return MIN_DIFFICULTY_TARGET, 0.01
+        lo_fetch = max(FORK_V41_HEIGHT - 1, h - 64 - V41_LWMA_WINDOW - 1)
+        info = fetch(lo_fetch)
 
-        active_deltas = []
-        for i in range(len(rows) - 1):
-            d = rows[i]["timestamp"] - rows[i + 1]["timestamp"]
-            if d > 0:
-                active_deltas.append(d)
+        def valid(j):
+            c = cache.get(j)
+            return c is not None and (j - 1) in info and c[0] == info[j - 1][0]
 
-        # Include real-time elapsed duration if it exceeds the 15-minute target
-        if elapsed_since_last > TARGET_BLOCK_TIME:
-            active_deltas.append(elapsed_since_last)
-
-        if not active_deltas:
-            avg_interval = TARGET_BLOCK_TIME
-        else:
-            avg_interval = sum(active_deltas) / len(active_deltas)
-
-        ratio = min(100.0, max(1e-18, avg_interval / TARGET_BLOCK_TIME))
-
-        # Real-time Emergency Difficulty Adjustment (EDA):
-        # If active hashrate dropped (e.g. GPU disconnected and only CPU is mining),
-        # dynamically ease the target so the block is found in equilibrium.
-        if elapsed_since_last > TARGET_BLOCK_TIME:
-            extra_periods = (elapsed_since_last - TARGET_BLOCK_TIME) / TARGET_BLOCK_TIME
-            eda_factor = min(100.0, 1.0 + (extra_periods * 3.0))
-            ratio = min(100.0, ratio * eda_factor)
-
-        # Cap minimum difficulty at 0000ffff...
-        max_target_cap = int("0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 16)
-        # Bitcoin-style proportional adjustment adapted to 15-minute (900s) target
-        ratio = max(1e-18, min(4.0, avg_interval / TARGET_BLOCK_TIME))
-        if elapsed_since_last > TARGET_BLOCK_TIME:
-            ratio = min(16.0, ratio * (elapsed_since_last / TARGET_BLOCK_TIME))
-        adjusted_int = min(max_target_cap, max(1, int((base_int // 300) * ratio)))
-        target_hex = hex(adjusted_int)[2:].zfill(64)
-        return target_hex, round(base_mult / max(0.001, ratio), 2)
+        if valid(h):
+            return cache[h][1]
+        start = h
+        while start > FORK_V41_HEIGHT and start - 1 - V41_LWMA_WINDOW - 1 >= lo_fetch and not valid(start - 1):
+            start -= 1
+        if start > FORK_V41_HEIGHT and not valid(start - 1):
+            info = fetch(FORK_V41_HEIGHT - 1)
+            start = FORK_V41_HEIGHT
+        for j in range(start, h + 1):
+            k = min(V41_LWMA_WINDOW, j - FORK_V41_HEIGHT)
+            ts = [info[i][1] for i in range(j - k - 1, j)]
+            bases = [cache[i][1] for i in range(j - k, j)]
+            cache[j] = (info[j - 1][0], v41_next_base_target(ts, bases))
+        if len(cache) > 5000:
+            for key in [key for key in cache if key < h - 1000]:
+                del cache[key]
+        return cache[h][1]
 
     def get_mining_template(self) -> Dict:
         cur = self.conn.cursor()
@@ -392,7 +515,8 @@ class WinexBlockchain:
         merkle = hashlib.sha256(":".join(parts).encode("utf-8")).hexdigest()
 
         pool_remaining = self.get_pool_remaining()
-        target_hex, multiplier = self.calculate_current_target(pool_remaining)
+        server_time = time.time()
+        target_hex, multiplier = self.expected_target(new_index, server_time, pool_remaining)
         block_reward = get_block_reward(new_index)
         actual_reward = min(block_reward, pool_remaining)
 
@@ -407,7 +531,7 @@ class WinexBlockchain:
             "reward": round(actual_reward, 6),
             "pool_remaining": pool_remaining,
             "tx_count": len(rows),
-            "server_time": time.time()
+            "server_time": server_time
         }
 
     def verify_and_submit_block(self, miner_address: str, block_index: int, nonce: int,
@@ -429,6 +553,9 @@ class WinexBlockchain:
                 return False, "Block timestamp cannot precede previous block."
             if timestamp > now + 86400:
                 return False, "Block timestamp cannot exceed 24 hours in future."
+            ts_err = self.check_block_timestamp(block_index, timestamp)
+            if ts_err:
+                return False, ts_err
 
             prev_hash = last["hash"]
 
@@ -469,7 +596,7 @@ class WinexBlockchain:
 
             # Verify mathematical PoW & Scarcity Target
             calculated_hash = compute_pow_hash(block_index, prev_hash, merkle, miner_address, timestamp, nonce)
-            target_hex, _ = self.calculate_current_target(pool_remaining)
+            target_hex, _ = self.expected_target(block_index, timestamp, pool_remaining)
 
             is_valid_pow = (
                 calculated_hash == reported_hash and
@@ -699,7 +826,7 @@ class WinexBlockchain:
 
                 # Calculate target and search for valid nonce
                 pool_remaining = self.get_pool_remaining()
-                target_hex, _ = self.calculate_current_target(pool_remaining)
+                target_hex, _ = self.expected_target(new_idx, now, pool_remaining)
                 found_nonce = 0
                 found_hash = ""
                 for n in range(1, 50000):
@@ -963,8 +1090,10 @@ class WinexBlockchain:
                             if blk_ts < last["timestamp"] - 60 or blk_ts > time.time() + 7200:
                                 break
 
+                            if self.check_block_timestamp(b["block_index"], blk_ts):
+                                break
                             pool_remaining = self.get_pool_remaining()
-                            target_hex, _ = self.calculate_current_target(pool_remaining)
+                            target_hex, _ = self.expected_target(b["block_index"], blk_ts, pool_remaining)
 
                             calc_hash = compute_pow_hash(b["block_index"], b["prev_hash"], b["merkle_root"], b["miner"], blk_ts, int(b["nonce"]))
                             if calc_hash != b["hash"] or calc_hash > target_hex:

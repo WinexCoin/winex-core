@@ -65,7 +65,7 @@ func DynamicBaseTarget(poolRemainingSat int64) (*big.Int, float64) {
 	return floatToBig(bigToFloat(base) / mult), mult
 }
 
-// CurrentTarget ports WinexBlockchain.calculate_current_target().
+// CurrentTarget ports winex_core.legacy_current_target(): the pre-fork live target.
 // recent must hold up to the last 8 blocks, newest first. now is unix seconds.
 func CurrentTarget(poolRemainingSat int64, recent []Block, now float64) (string, float64) {
 	baseInt, baseMult := DynamicBaseTarget(poolRemainingSat)
@@ -78,6 +78,9 @@ func CurrentTarget(poolRemainingSat int64, recent []Block, now float64) (string,
 	}
 	const target = float64(TargetBlockTime)
 	elapsed := math.Max(0.0, now-recent[0].Timestamp)
+	if elapsed >= legacyEmergencyFloorSecs {
+		return TargetCapHex, 0.01
+	}
 	var deltas []float64
 	for i := 0; i+1 < len(recent); i++ {
 		if d := recent[i].Timestamp - recent[i+1].Timestamp; d > 0 {
@@ -95,14 +98,12 @@ func CurrentTarget(poolRemainingSat int64, recent []Block, now float64) (string,
 		}
 		avg = sum / float64(len(deltas))
 	}
-	ratio := math.Max(1e-18, math.Min(100.0, avg/target))
+	ratio := math.Max(1e-18, math.Min(4.0, avg/target))
 	if elapsed > target {
-		extra := (elapsed - target) / target
-		eda := math.Min(100.0, 1.0+float64(extra*3.0))
-		ratio = math.Min(100.0, ratio*eda)
+		ratio = math.Min(16.0, ratio*(elapsed/target))
 	}
 	capInt, _ := new(big.Int).SetString(TargetCapHex, 16)
-	adj := floatToBig((bigToFloat(baseInt) / 300.0) * ratio)
+	adj := floatToBig(bigToFloat(new(big.Int).Div(baseInt, big.NewInt(300))) * ratio)
 	if adj.Sign() < 1 {
 		adj = big.NewInt(1)
 	}

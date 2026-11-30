@@ -121,8 +121,11 @@ func GetBlockRewardSat(height int64) int64 {
 	if height <= 0 {
 		return 0
 	}
+	if height >= ForkV41Height {
+		return blockRewardSatV41(height)
+	}
 	eras := (height - 1) / HalvingInterval
-	if eras >= 64 {
+	if eras >= legacyHalvingEraCutoff {
 		return 0
 	}
 	reward := InitialRewardSat >> uint(eras)

@@ -3,7 +3,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Go Version](https://img.shields.io/badge/Go-1.23%2B-00ADD8.svg?logo=go)](https://golang.org)
 [![Consensus: PoW](https://img.shields.io/badge/Consensus-SHA--256%20PoW-orange.svg)](#consensus-protocol)
-[![Halving Schedule](https://img.shields.io/badge/Halving-125%2C000%20Blocks-indigo.svg)](#economic-model)
+[![Halving Schedule](https://img.shields.io/badge/Halving-1%2C250%2C000%20Blocks-indigo.svg)](#economic-model)
+[![Block Time](https://img.shields.io/badge/Block%20Time-90s%20(v4.1.0)-green.svg)](#economic-model)
 
 **WINEX** is an autonomous, decentralized Layer-1 proof-of-work blockchain network engineered for long-term cryptographic scarcity, deterministic block issuance, and sovereign peer-to-peer digital settlement.
 
@@ -12,7 +13,8 @@
 ## Key Highlights
 
 - **Deterministic Issuance:** Predictable mathematical block subsidy emission governed entirely by consensus code.
-- **Predictable Halving Protocol:** Block rewards begin at **40.0 WNX** and halve every **125,000 blocks** (~3.56 years).
+- **90-Second Blocks (v4.1.0):** From block **#1,200** the network targets a **90-second** block interval with a per-block LWMA difficulty adjustment and a 180s–360s emergency difficulty decay that guarantees the chain never stalls.
+- **Predictable Halving Protocol:** **4.0 WNX** per 90-second block (40.0 WNX per 900-second block before the fork — identical emission per hour), halving every **1,250,000 blocks** (~3.56 years).
 - **Sub-Satoshi Divisibility:** Minimal transfer granularity down to **0.00000001 WNX** (8 decimal places).
 - **Deterministic Salted PoW:** Double-pass SHA-256 with address-bound salting and dynamic Emergency Difficulty Adjustment (EDA).
 - **Sovereign Non-Custodial Architecture:** BIP-39 deterministic seed phrase derivation, cold AES-256-GCM vault encryption, and zero third-party dependencies.
@@ -70,7 +72,7 @@ flowchart TD
 3. **Mining & Difficulty Consensus:**
    - Miners pull candidate block templates containing pending transactions and the parent block hash.
    - Hashing utilizes double-pass salted SHA-256: `SHA256(SHA256(BlockHeader + Nonce + MinerAddress))`.
-   - Difficulty recalculates dynamically based on a rolling moving average to maintain the target 15-minute block interval.
+   - Since v4.1.0 (block #1,200) difficulty recalculates every block with a 30-block LWMA to hold a 90-second average. If no block appears for 180s the target doubles every 30s, and at 360s it drops to the minimum-difficulty floor (`0000ffff…`) — always with real PoW. Timestamps must exceed the median of the last 11 blocks and may be at most 120s in the future.
 
 ---
 
@@ -93,9 +95,10 @@ flowchart TD
 | Metric | Specification |
 | :--- | :--- |
 | **Consensus Algorithm** | Double-Pass Salted SHA-256 Proof-of-Work |
-| **Target Block Interval** | 15.0 Minutes (900 seconds) |
-| **Initial Block Reward** | 40.0 WNX |
-| **Halving Schedule** | Every 125,000 blocks (~3.56 years) |
+| **Target Block Interval** | 90 seconds (v4.1.0, from block #1,200; 900 seconds before) |
+| **Block Reward** | 4.0 WNX (40.0 WNX per 900s block before #1,200) |
+| **Halving Schedule** | Every 1,250,000 blocks (~3.56 years) |
+| **Difficulty Adjustment** | Per-block LWMA (30 blocks) + 180s–360s emergency decay |
 | **Mineable Subsidy Pool** | **10,000,000 WNX** (issued strictly via PoW mining) |
 | **Genesis Ecosystem Vault** | **2,100,000 WNX** (`WNX5B15097CB2203643C472AB992FA9FB1A`) |
 | **Max Supply Hard Cap** | **12,100,000 WNX** (`GenesisSupplySat + InitialPoolSat`) |

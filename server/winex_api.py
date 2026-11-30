@@ -11,8 +11,15 @@ from pydantic import BaseModel
 from winex_core import (
     WinexBlockchain, MINING_POOL_INITIAL, INITIAL_BLOCK_REWARD, MINING_DIFFICULTY,
     HALVING_INTERVAL_BLOCKS, get_block_reward, sign_data,
-    GENESIS_VAULT_ADDR, GENESIS_VAULT_SUPPLY
+    GENESIS_VAULT_ADDR, GENESIS_VAULT_SUPPLY,
+    FORK_V41_HEIGHT, V41_TARGET_BLOCK_TIME, V41_BLOCKS_PER_LEGACY_BLOCK, TARGET_BLOCK_TIME
 )
+
+V41_HALVING_INTERVAL_BLOCKS = HALVING_INTERVAL_BLOCKS * V41_BLOCKS_PER_LEGACY_BLOCK  # 1,250,000
+
+
+def current_block_time() -> int:
+    return V41_TARGET_BLOCK_TIME if chain.get_height() + 1 >= FORK_V41_HEIGHT else int(TARGET_BLOCK_TIME)
 
 chain = WinexBlockchain()
 BLOCK_REWARD = INITIAL_BLOCK_REWARD
@@ -238,8 +245,12 @@ def get_supply_metrics():
         "circulating_mined": mined,
         "unmined_pool_remaining": round(pool_rem, 6),
         "initial_block_reward": INITIAL_BLOCK_REWARD,
+        "post_fork_block_reward": get_block_reward(FORK_V41_HEIGHT),
         "current_block_reward": get_block_reward(chain.get_height() + 1),
-        "halving_interval": HALVING_INTERVAL_BLOCKS
+        "halving_interval": V41_HALVING_INTERVAL_BLOCKS,
+        "fork_v41_height": FORK_V41_HEIGHT,
+        "target_block_time": current_block_time(),
+        "protocol_version": "4.1.0"
     }
 
 @app.get("/api/total_supply/plain")
@@ -336,7 +347,7 @@ async def json_rpc_handler(request: Request):
             h = chain.get_height()
             return rpc_ok({"chain": "main", "chain_id": "WINEX-MAINNET-1", "blocks": h, "headers": h,
                            "bestblockhash": blks[0]["hash"] if blks else "", "initialblockdownload": False,
-                           "max_supply": 12100000.0, "target_block_time": 900})
+                           "max_supply": 12100000.0, "target_block_time": current_block_time()})
 
         elif method == "decoderawtransaction":
             if not params or not isinstance(params[0], dict):
@@ -886,7 +897,7 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{page_seo_title}</title>
-<meta name="description" content="WINEX (WNX) is an autonomous, open-source Layer-1 Proof-of-Work cryptocurrency protocol. Double SHA-256 consensus, deterministic block subsidy, 125,000-block halving epochs. Zero affiliation with Winex Markets forex.">
+<meta name="description" content="WINEX (WNX) is an autonomous, open-source Layer-1 Proof-of-Work cryptocurrency protocol. Double SHA-256 consensus, 90-second blocks, deterministic block subsidy, 1,250,000-block halving epochs. Zero affiliation with Winex Markets forex.">
 <meta name="keywords" content="winex, winex coin, winexcoin, WNX, proof of work layer-1, SHA-256 mining, non-custodial wallet, decentralized cryptocurrency, blockchain explorer">
 <meta name="author" content="WINEX Core Protocol">
 <meta name="robots" content="index, follow">
@@ -1710,7 +1721,7 @@ def index_page():
   <div>
     <h1 class="hero-headline">Sovereign Proof-of-Work Electronic Cash.</h1>
     <p class="hero-lead">
-      WINEX (WNX) is an autonomous, non-custodial Layer-1 cryptocurrency protocol operating on deterministic double SHA-256 Proof-of-Work. Engineered without venture capital lockups or administrative master keys, it enforces a strictly capped finite issuance with algorithmic block reward halvings every 125,000 blocks.
+      WINEX (WNX) is an autonomous, non-custodial Layer-1 cryptocurrency protocol operating on deterministic double SHA-256 Proof-of-Work. Engineered without venture capital lockups or administrative master keys, it enforces a strictly capped finite issuance with algorithmic block reward halvings every 1,250,000 blocks (90-second blocks since v4.1.0).
     </p>
     <div class="btn-row">
       <a href="/download" class="btn-primary">Download Suite</a>
@@ -1727,11 +1738,11 @@ def index_page():
         <div class="inv-lbl">Hard Cap Issuance</div>
       </div>
       <div>
-        <div class="inv-val">40.0000 WNX</div>
-        <div class="inv-lbl">Initial Block Subsidy</div>
+        <div class="inv-val">4.0000 WNX</div>
+        <div class="inv-lbl">Block Subsidy (90s blocks)</div>
       </div>
       <div>
-        <div class="inv-val">125,000 Blocks</div>
+        <div class="inv-val">1,250,000 Blocks</div>
         <div class="inv-lbl">Halving Cadence</div>
       </div>
     </div>
@@ -1757,8 +1768,8 @@ def index_page():
     </div>
     <div class="ledger-cell">
       <div class="ledger-label">Active Block Subsidy</div>
-      <div id="homeReward" class="ledger-value" style="color:var(--accent-primary);">40.0000 WNX</div>
-      <div class="ledger-note">Halves every 125,000 blocks</div>
+      <div id="homeReward" class="ledger-value" style="color:var(--accent-primary);">4.0000 WNX</div>
+      <div class="ledger-note">Halves every 1,250,000 blocks</div>
     </div>
     <div class="ledger-cell">
       <div class="ledger-label">Remaining Mineable Pool</div>
@@ -1788,7 +1799,7 @@ def index_page():
         WINEX eliminates administrative privileges, emergency pause switches, and contract upgrade proxies. Every single WNX unit enters circulation exclusively through competitive double SHA-256 Proof-of-Work block discovery.
       </p>
       <p>
-        Autonomous difficulty retargeting calibrates the cryptographic target to maintain a 900-second (15-minute) average block interval regardless of global hashrate fluctuations, locking each 125,000-block halving epoch to its mathematical schedule.
+        Autonomous difficulty retargeting calibrates the cryptographic target to maintain a 90-second average block interval regardless of global hashrate fluctuations (v4.1.0 per-block LWMA retarget with 180s&ndash;360s emergency difficulty decay), locking each 1,250,000-block halving epoch to its mathematical schedule.
       </p>
       <a href="/tokenomics" class="inline-link">Examine the Algorithmic Emission Schedule &rarr;</a>
     </div>
@@ -1962,7 +1973,7 @@ async function refreshHomeLedger() {
     const sRes = await fetch('/api/status?t=' + Date.now(), { cache: 'no-store' });
     const s = await sRes.json();
     if (document.getElementById('homeHeight')) document.getElementById('homeHeight').innerText = '#' + (s.block_height != null ? s.block_height : 1);
-    if (document.getElementById('homeReward')) document.getElementById('homeReward').innerText = (s.block_reward != null ? s.block_reward.toFixed(4) : '40.0000') + ' WNX';
+    if (document.getElementById('homeReward')) document.getElementById('homeReward').innerText = (s.block_reward != null ? s.block_reward.toFixed(4) : '4.0000') + ' WNX';
     if (document.getElementById('homePool')) document.getElementById('homePool').innerText = (s.pool_remaining != null ? s.pool_remaining.toLocaleString() : '9,998,240') + ' WNX';
     if (document.getElementById('homePoolSub')) document.getElementById('homePoolSub').innerText = 'Ready to be mined via PoW';
     if (document.getElementById('homePeers')) document.getElementById('homePeers').innerText = (s.peer_count != null ? s.peer_count : 1) + ' Active';
@@ -2532,23 +2543,23 @@ def architecture_page():
       </tr>
       <tr>
         <td>Target Block Cadence</td>
-        <td class="mono" style="color:var(--text-main);">900 Seconds (15.0 Minutes)</td>
-        <td>Autonomous difficulty retargeting</td>
+        <td class="mono" style="color:var(--text-main);">90 Seconds (1.5 Minutes)</td>
+        <td>Per-block LWMA retarget (v4.1.0, block #1,200+; 900s before)</td>
       </tr>
       <tr>
         <td>Initial Block Subsidy</td>
-        <td class="mono" style="color:var(--accent-primary);">40.0000 WNX</td>
-        <td>Era 1 (Blocks 1 &rarr; 125,000)</td>
+        <td class="mono" style="color:var(--accent-primary);">4.0000 WNX</td>
+        <td>From block #1,200 (40 WNX per 900s block before the v4.1.0 fork)</td>
       </tr>
       <tr>
         <td>Halving Epoch Interval</td>
-        <td class="mono" style="color:var(--text-main);">Every 125,000 Blocks</td>
+        <td class="mono" style="color:var(--text-main);">Every 1,250,000 Blocks</td>
         <td>Deterministic 50% subsidy decay</td>
       </tr>
       <tr>
         <td>Issuance Model</td>
         <td class="mono" style="color:var(--accent-secondary);">Algorithmic Halving</td>
-        <td>125,000-block halving epochs</td>
+        <td>1,250,000-block halving epochs (~3.56 years)</td>
       </tr>
       <tr>
         <td>Asymmetric Cryptography</td>
@@ -2574,7 +2585,7 @@ def architecture_page():
         Every block header commits to the previous block hash, Merkle root of validated transactions, Unix timestamp, target difficulty bits, and a 64-bit nonce. Miners iterate nonces until <code>SHA256(SHA256(BlockHeader))</code> falls below the active target threshold.
       </p>
       <p>
-        When aggregate network hashrate expands, the protocol proportionally tightens target difficulty so blocks cannot be mined faster than the 15-minute equilibrium.
+        When aggregate network hashrate expands, the protocol proportionally tightens target difficulty so blocks cannot be mined faster than the 90-second equilibrium; if no block appears for 180s the target eases every 30s and reaches the minimum-difficulty floor at 360s, so the chain never stalls.
       </p>
     </div>
   </div>
@@ -2624,13 +2635,13 @@ def tokenomics_page():
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Initial Block Subsidy</div>
-    <div class="ledger-value" style="color:var(--accent-primary);">40.0000 WNX</div>
-    <div class="ledger-note">Blocks 1 to 125,000</div>
+    <div class="ledger-value" style="color:var(--accent-primary);">4.0000 WNX</div>
+    <div class="ledger-note">Per 90s block (40 WNX per 900s block before #1,200)</div>
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Halving Cadence</div>
-    <div class="ledger-value">125,000 Blocks</div>
-    <div class="ledger-note">900s target block interval</div>
+    <div class="ledger-value">1,250,000 Blocks</div>
+    <div class="ledger-note">90s target block interval</div>
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Pre-Mine / VC Allocation</div>
@@ -2655,48 +2666,48 @@ def tokenomics_page():
     <tbody>
       <tr>
         <td class="mono" style="color:var(--text-main); font-weight:600;">Era 1</td>
-        <td class="mono">1 &rarr; 125,000</td>
-        <td class="mono" style="color:var(--accent-primary);">40.0000 WNX</td>
+        <td class="mono">1 &rarr; 1,239,209</td>
+        <td class="mono" style="color:var(--accent-primary);">40 WNX (&lt;#1,200) / 4 WNX</td>
         <td class="mono">5,000,000.00 WNX</td>
         <td class="mono">5,000,000.00 WNX</td>
         <td class="mono">50.00%</td>
       </tr>
       <tr>
         <td class="mono" style="color:var(--text-main); font-weight:600;">Era 2</td>
-        <td class="mono">125,001 &rarr; 250,000</td>
-        <td class="mono">20.0000 WNX</td>
+        <td class="mono">1,239,210 &rarr; 2,489,209</td>
+        <td class="mono">2.0000 WNX</td>
         <td class="mono">2,500,000.00 WNX</td>
         <td class="mono">7,500,000.00 WNX</td>
         <td class="mono">75.00%</td>
       </tr>
       <tr>
         <td class="mono" style="color:var(--text-main); font-weight:600;">Era 3</td>
-        <td class="mono">250,001 &rarr; 375,000</td>
-        <td class="mono">10.0000 WNX</td>
+        <td class="mono">2,489,210 &rarr; 3,739,209</td>
+        <td class="mono">1.0000 WNX</td>
         <td class="mono">1,250,000.00 WNX</td>
         <td class="mono">8,750,000.00 WNX</td>
         <td class="mono">87.50%</td>
       </tr>
       <tr>
         <td class="mono" style="color:var(--text-main); font-weight:600;">Era 4</td>
-        <td class="mono">375,001 &rarr; 500,000</td>
-        <td class="mono">5.0000 WNX</td>
+        <td class="mono">3,739,210 &rarr; 4,989,209</td>
+        <td class="mono">0.5000 WNX</td>
         <td class="mono">625,000.00 WNX</td>
         <td class="mono">9,375,000.00 WNX</td>
         <td class="mono">93.75%</td>
       </tr>
       <tr>
         <td class="mono" style="color:var(--text-main); font-weight:600;">Era 5</td>
-        <td class="mono">500,001 &rarr; 625,000</td>
-        <td class="mono">2.5000 WNX</td>
+        <td class="mono">4,989,210 &rarr; 6,239,209</td>
+        <td class="mono">0.2500 WNX</td>
         <td class="mono">312,500.00 WNX</td>
         <td class="mono">9,687,500.00 WNX</td>
         <td class="mono">96.88%</td>
       </tr>
       <tr>
         <td class="mono" style="color:var(--text-main); font-weight:600;">Subsequent Eras</td>
-        <td class="mono">625,001 &rarr; Terminal</td>
-        <td class="mono">40 &times; 0.5^(era-1)</td>
+        <td class="mono">6,239,210 &rarr; Terminal</td>
+        <td class="mono">4 &times; 0.5^(era-1)</td>
         <td class="mono">Decaying Subsidy</td>
         <td class="mono">Terminal Emission</td>
         <td class="mono" style="color:var(--accent-primary);">100.00%</td>
@@ -2712,7 +2723,7 @@ def tokenomics_page():
     </div>
     <div class="editorial-body">
       <p>
-        Every block is a global cryptographic race. Miners compute double SHA-256 hashes over candidate block headers; the first participant or cooperative pool to discover a valid nonce seals the block and receives the <code>40.0000 WNX</code> coinbase subsidy directly.
+        Every block is a global cryptographic race. Miners compute double SHA-256 hashes over candidate block headers; the first participant or cooperative pool to discover a valid nonce seals the block and receives the <code>4.0000 WNX</code> coinbase subsidy directly.
       </p>
     </div>
   </div>
@@ -2723,7 +2734,7 @@ def tokenomics_page():
     </div>
     <div class="editorial-body">
       <p>
-        Increased global computing power cannot accelerate the emission schedule. When block discovery intervals drop below 900 seconds, the protocol automatically multiplies cryptographic target difficulty, preserving the mathematical duration of each 125,000-block era.
+        Increased global computing power cannot accelerate the emission schedule. When block discovery intervals drop below 90 seconds, the protocol automatically multiplies cryptographic target difficulty, preserving the mathematical duration of each 1,250,000-block era.
       </p>
     </div>
   </div>
@@ -2734,7 +2745,7 @@ def tokenomics_page():
     </div>
     <div class="editorial-body">
       <p>
-        Solo miners compete directly for the full <code>40.0000 WNX</code> block subsidy per solved height. Cooperative mining pools aggregate hashrate from multiple contributors and distribute solved block rewards proportionally to submitted work shares.
+        Solo miners compete directly for the full <code>4.0000 WNX</code> block subsidy per solved height. Cooperative mining pools aggregate hashrate from multiple contributors and distribute solved block rewards proportionally to submitted work shares.
       </p>
     </div>
   </div>
@@ -2776,7 +2787,7 @@ def roadmap_page():
     <div class="editorial-body">
       <p><strong>Double SHA-256 Consensus Engine:</strong> Implemented deterministic Proof-of-Work block validation with 900-second target cadence and dynamic difficulty retargeting.</p>
       <p><strong>SECP256k1 Non-Custodial Key Architecture:</strong> Deployed client-side elliptic curve keypair generation, BIP-39 seed derivation, and <code>WNX</code> checksum addressing.</p>
-      <p><strong>Deterministic Emission Lock:</strong> Hardcoded the 125,000-block halving epochs with burned administrative privileges.</p>
+      <p><strong>Deterministic Emission Lock:</strong> Hardcoded the halving epochs (1,250,000 blocks of 90s since v4.1.0) with burned administrative privileges.</p>
     </div>
   </div>
 
@@ -2849,10 +2860,10 @@ def whitepaper_page():
     </div>
     <div class="editorial-body">
       <p>
-        Network consensus is achieved through Nakamoto Proof-of-Work. Blocks are chained cryptographically via <code>SHA256(SHA256(BlockHeader))</code> with a target block interval of 900 seconds (15 minutes).
+        Network consensus is achieved through Nakamoto Proof-of-Work. Blocks are chained cryptographically via <code>SHA256(SHA256(BlockHeader))</code> with a target block interval of 90 seconds (v4.1.0, from block #1,200; 900 seconds before).
       </p>
       <p>
-        The protocol continuously recalculates target difficulty based on observed block velocity. If aggregate hashrate increases, cryptographic difficulty scales proportionately so that 125,000-block halving epochs remain locked to their mathematical cadence.
+        The protocol continuously recalculates target difficulty based on observed block velocity. If aggregate hashrate increases, cryptographic difficulty scales proportionately so that 1,250,000-block halving epochs remain locked to their mathematical cadence.
       </p>
     </div>
   </div>
@@ -2863,10 +2874,10 @@ def whitepaper_page():
     </div>
     <div class="editorial-body">
       <p>
-        Starting with an initial coinbase subsidy of <code>40.0000 WNX</code> per block, the reward halves every <code>125,000 blocks</code>:
+        Since the v4.1.0 fork (block #1,200) the coinbase subsidy is <code>4.0000 WNX</code> per 90-second block (previously <code>40.0000 WNX</code> per 900-second block, the same emission per hour). Halvings occur every <code>1,250,000 blocks</code>, at the same points in time as the original schedule:
       </p>
       <p class="mono" style="padding:14px 18px; background:var(--bg-surface); border:1px solid var(--border-line); color:var(--accent-primary);">
-        Subsidy(h) = 40.0000 &times; (0.5) ^ floor(h / 125000)
+        Subsidy(h &ge; 1200) = 4.0000 &times; (0.5) ^ floor((1200 + floor((h &minus; 1200) / 10) &minus; 1) / 125000)
       </p>
     </div>
   </div>
@@ -3287,10 +3298,10 @@ def about_page():
       </p>
       <ul>
         <li><strong>Consensus Mechanism:</strong> Deterministic Double-Pass SHA-256 Proof-of-Work.</li>
-        <li><strong>Monetary Model:</strong> Algorithmic block subsidy halving every 125,000 blocks.</li>
-        <li><strong>Initial Block Subsidy:</strong> 40.0000 WNX per block.</li>
-        <li><strong>Halving Epochs:</strong> Halving occurs every 125,000 blocks (~3.5 years).</li>
-        <li><strong>Target Block Time:</strong> 15 minutes (900 seconds) with retargeting window.</li>
+        <li><strong>Monetary Model:</strong> Algorithmic block subsidy halving every 1,250,000 blocks (v4.1.0).</li>
+        <li><strong>Block Subsidy:</strong> 4.0000 WNX per block from block #1,200 (40.0000 WNX per 900s block before the fork).</li>
+        <li><strong>Halving Epochs:</strong> Halving occurs every 1,250,000 blocks (~3.56 years).</li>
+        <li><strong>Target Block Time:</strong> 90 seconds with per-block LWMA retarget and 180s&ndash;360s emergency difficulty decay.</li>
         <li><strong>Zero Pre-mine &amp; Burned Master Keys:</strong> Fair genesis launch with zero developer pre-mine and zero venture capital allocations.</li>
         <li><strong>Privacy &amp; Security:</strong> SECP256k1 elliptic curve cryptography, BIP-39 mnemonic derivation, AES-256-GCM encrypted keystore, zero KYC.</li>
       </ul>
@@ -3321,9 +3332,11 @@ def api_about():
         "official_website": "https://winexcoin.com",
         "official_email": "support@winex_core.com",
         "finite_cap": 10000000.0,
-        "initial_subsidy": 40.0,
-        "halving_interval": 125000,
-        "block_time_seconds": 900.0,
+        "initial_subsidy": 4.0,
+        "halving_interval": 1250000,
+        "block_time_seconds": 90.0,
+        "protocol_version": "4.1.0",
+        "fork_v41_height": FORK_V41_HEIGHT,
         "license": "MIT",
         "disambiguation": "WINEX (WNX) is an independent open-source Layer-1 blockchain protocol and has ZERO affiliation with 'Winex Markets' or any forex trading platforms.",
         "legal_status": {
@@ -3385,12 +3398,12 @@ def telemetry_page():
   <div class="ledger-cell">
     <div class="ledger-label">Current Block Height</div>
     <div id="blockHeight" class="ledger-value">#...</div>
-    <div class="ledger-note">Target cadence: 900s</div>
+    <div class="ledger-note">Target cadence: 90s</div>
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Active Block Subsidy</div>
     <div id="blockReward" class="ledger-value" style="color:var(--accent-primary);">... WNX</div>
-    <div class="ledger-note">Halves every 125,000 blocks</div>
+    <div class="ledger-note">Halves every 1,250,000 blocks</div>
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Remaining Mineable Pool</div>

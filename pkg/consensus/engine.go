@@ -172,7 +172,21 @@ type NodeEngine struct {
 	targetHex      string
 	wallet         *NodeWallet
 	syncClient     *http.Client
+	v41mu          sync.Mutex
+	v41Cache       map[int64]v41CacheEntry
 }
+
+// v41Target returns the exact post-fork target of block h stamped blockTs on the given chain.
+func (n *NodeEngine) v41Target(blocks []Block, h int64, blockTs float64) *big.Int {
+	n.v41mu.Lock()
+	defer n.v41mu.Unlock()
+	if n.v41Cache == nil {
+		n.v41Cache = make(map[int64]v41CacheEntry)
+	}
+	return v41ExpectedTarget(blocks, h, blockTs, n.v41Cache)
+}
+
+func unixNow() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 
 // GetWallet returns the underlying NodeWallet instance
 func (n *NodeEngine) GetWallet() *NodeWallet {
@@ -211,6 +225,11 @@ func (n *NodeEngine) getTargetHexLocked() string {
 // currentTargetLocked returns the live consensus target and its difficulty multiplier
 // (same retarget + emergency-adjustment rule as the reference Python node).
 func (n *NodeEngine) currentTargetLocked() (string, float64) {
+	if h := int64(len(n.state.Blocks)); h > 0 && h >= ForkV41Height {
+		t := n.v41Target(n.state.Blocks, h, unixNow())
+		mult, _ := new(big.Float).Quo(new(big.Float).SetInt(V41InitialTargetInt), new(big.Float).SetInt(t)).Float64()
+		return fmtTarget(t), math.Round(mult*100) / 100
+	}
 	var recent []Block
 	for i := len(n.state.Blocks) - 1; i >= 0 && len(recent) < 8; i-- {
 		recent = append(recent, n.state.Blocks[i])
@@ -275,6 +294,13 @@ func (n *NodeEngine) ReplayAndVerifyLedger(blocks []Block) (map[string]int64, in
 		prev := &blocks[i-1]
 		curr := &blocks[i]
 		histTarget := TargetCapHex
+		if curr.Index >= ForkV41Height {
+			// Post-fork targets are pure functions of chain data: check every block exactly.
+			if err := v41CheckBlockTimestamp(blocks, curr.Index, curr.Timestamp, unixNow()); err != nil {
+				return nil, 0, nil, fmt.Errorf("block #%d validation failed: %w", curr.Index, err)
+			}
+			histTarget = fmtTarget(n.v41Target(blocks, curr.Index, curr.Timestamp))
+		}
 		if n.targetHex != "" {
 			histTarget = n.targetHex
 		}
@@ -593,6 +619,16 @@ func (n *NodeEngine) GetMiningTemplate() map[string]interface{} {
 
 // ValidateBlock performs full independent consensus verification on a candidate block
 func (n *NodeEngine) ValidateBlock(prev *Block, blk *Block) error {
+	if blk.Index >= ForkV41Height && blk.Index == int64(len(n.state.Blocks)) {
+		if err := v41CheckBlockTimestamp(n.state.Blocks, blk.Index, blk.Timestamp, unixNow()); err != nil {
+			return err
+		}
+		target := fmtTarget(n.v41Target(n.state.Blocks, blk.Index, blk.Timestamp))
+		if n.targetHex != "" {
+			target = n.targetHex
+		}
+		return n.validateBlockTarget(prev, blk, target)
+	}
 	return n.validateBlockTarget(prev, blk, n.getTargetHexLocked())
 }
 

@@ -58,9 +58,13 @@ func TestBlockSubsidy(t *testing.T) {
 	if rew1 != 40*SatoshiPerCoin {
 		t.Fatalf("Expected 40 WNX at height 1, got %d", rew1)
 	}
-	rewHalved := GetBlockRewardSat(125001)
-	if rewHalved != 20*SatoshiPerCoin {
-		t.Fatalf("Expected 20 WNX at height 125001, got %d", rewHalved)
+	// v4.1 fork: 4 WNX per 90s block; the first halving lands where the legacy-equivalent height hits 125001.
+	firstHalving := ForkV41Height + (125001-ForkV41Height)*V41BlocksPerLegacyBlock
+	if got := GetBlockRewardSat(firstHalving - 1); got != 4*SatoshiPerCoin {
+		t.Fatalf("Expected 4 WNX just before the first post-fork halving, got %d", got)
+	}
+	if got := GetBlockRewardSat(firstHalving); got != 2*SatoshiPerCoin {
+		t.Fatalf("Expected 2 WNX at the first post-fork halving (height %d), got %d", firstHalving, got)
 	}
 }
 

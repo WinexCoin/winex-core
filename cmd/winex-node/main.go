@@ -180,8 +180,11 @@ func main() {
 			"genesis_vault_supply":   2100000.0,
 			"unmined_pool_remaining": st["pool_remaining"],
 			"initial_block_reward":   40.0,
+			"post_fork_block_reward": float64(consensus.V41RewardSat) / float64(consensus.SatoshiPerCoin),
 			"current_block_reward":   st["block_reward"],
-			"halving_interval":       125000,
+			"halving_interval":       consensus.HalvingInterval * consensus.V41BlocksPerLegacyBlock,
+			"fork_v41_height":        consensus.ForkV41Height,
+			"protocol_version":       "4.1.0",
 		}, 200)
 	})
 
@@ -537,7 +540,7 @@ func main() {
 			rpcOK(obj)
 		case "getblockchaininfo":
 			tip, height, tm, mp := engine.ChainSnapshot()
-			rpcOK(map[string]interface{}{"chain": "main", "chain_id": consensus.ChainID, "blocks": height, "headers": height, "bestblockhash": tip, "mediantime": int64(tm), "difficulty": consensus.DefaultDifficulty, "initialblockdownload": false, "pruned": false, "mempool_size": mp, "max_supply": amt(consensus.MaxSupplySat), "target_block_time": consensus.TargetBlockTime})
+			rpcOK(map[string]interface{}{"chain": "main", "chain_id": consensus.ChainID, "blocks": height, "headers": height, "bestblockhash": tip, "mediantime": int64(tm), "difficulty": consensus.DefaultDifficulty, "initialblockdownload": false, "pruned": false, "mempool_size": mp, "max_supply": amt(consensus.MaxSupplySat), "target_block_time": consensus.V41TargetBlockTime, "fork_v41_height": consensus.ForkV41Height})
 		case "getblocktemplate":
 			t := engine.GetMiningTemplate()
 			t["height"] = t["block_index"]
@@ -628,7 +631,7 @@ func main() {
 
 	addr := fmt.Sprintf("%s:%d", *host, *port)
 	fmt.Println("\033[38;2;248;250;252m┌──────────────────────────────────────────────────────────────────────────────┐\033[0m")
-	fmt.Println("\033[38;2;248;250;252m│ WINEX CORE // HARDENED AUTONOMOUS LAYER-1 VALIDATOR NODE             v4.0.0 │\033[0m")
+	fmt.Println("\033[38;2;248;250;252m│ WINEX CORE // HARDENED AUTONOMOUS LAYER-1 VALIDATOR NODE             v4.1.0 │\033[0m")
 	fmt.Println("\033[38;2;248;250;252m├──────────────────────────┬───────────────────────────────────────────────────┤\033[0m")
 	fmt.Printf("\033[38;2;248;250;252m│\033[0m \033[38;2;148;163;184mNODE ROLE\033[0m                \033[38;2;248;250;252m│\033[0m Zero-Trust Consensus Validator & Relay            \033[38;2;248;250;252m│\033[0m\n")
 	fmt.Printf("\033[38;2;248;250;252m│\033[0m \033[38;2;148;163;184mLOCAL RPC ENDPOINT\033[0m       \033[38;2;248;250;252m│\033[0m %-49s \033[38;2;248;250;252m│\033[0m\n", "http://"+addr)

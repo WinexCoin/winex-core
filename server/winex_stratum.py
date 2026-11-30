@@ -298,9 +298,16 @@ async def refresh_jobs_now():
     tmpl = query_node_template()
     if tmpl and tmpl != current_job:
         is_new_block = tmpl.get("block_index") != current_job.get("block_index")
+        # v4.1: the target eases with wall-clock time (180s decay, 360s floor). Re-issue the job as soon
+        # as it is at least twice as easy so miners pick up the lowered target immediately.
+        try:
+            eased = int(tmpl.get("target", "0"), 16) >= 2 * int(current_job.get("target", "0"), 16) > 0
+        except (TypeError, ValueError):
+            eased = False
         current_job = tmpl
-        if is_new_block:
-            logger.info(f"New block template detected: #{tmpl.get('block_index')} TargetPrefix: {tmpl.get('target_prefix')}")
+        if is_new_block or eased:
+            reason = "New block template" if is_new_block else "Eased target (emergency decay)"
+            logger.info(f"{reason} detected: #{tmpl.get('block_index')} TargetPrefix: {tmpl.get('target_prefix')}")
             for c in list(connected_miners):
                 if c.authorized:
                     asyncio.create_task(c.send_notify(current_job, clean_jobs=True))

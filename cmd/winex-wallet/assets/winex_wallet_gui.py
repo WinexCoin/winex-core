@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-WINEX Core Sovereign Wallet v4.0.0
+WINEX Core Sovereign Wallet v4.1.0
 Institutional-grade non-custodial cryptocurrency desktop client.
 Design Language: Modern Fintech (Exodus / Ledger Live / Trust Wallet aesthetic)
 Security: AES-256-GCM encryption, BIP-39 mnemonic, Zero hardcoded keys, Two-stage transaction approval.
@@ -2983,7 +2983,7 @@ class WinexWalletApp(QMainWindow):
         self.add_stat_row("Client Implementation", "WINEX Core Keystore v4.2 (Electrum Specification)", cl)
         self.add_stat_row("Consensus Algorithm", "Deterministic Double SHA-256 Proof-of-Work", cl)
         self.add_stat_row("Finite Mineable Supply", "10,000,000.0000 WNX", cl)
-        self.add_stat_row("Initial Block Subsidy", "40.0000 WNX (Halving every 125,000 blocks)", cl)
+        self.add_stat_row("Initial Block Subsidy", "4.0000 WNX / 90s block (v4.1.0), halving every 1,250,000 blocks", cl)
         self.add_stat_row("Elliptic Curve / HD", "SECP256k1 / BIP-39 Deterministic Multi-Address", cl)
         self.add_stat_row("Keystore Encryption", "AES-256-GCM + Scrypt / PBKDF2-HMAC-SHA256", cl)
         self.add_stat_row("Network Fee Policy", "0.0000 WNX (Protocol Zero-Fee Settlement)", cl)

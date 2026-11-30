@@ -49,9 +49,15 @@ class TestConsensusVectors(unittest.TestCase):
         """Validates deflationary halving schedule parity across heights."""
         self.assertEqual(winex_core.get_block_reward(0), 0.0)
         self.assertEqual(winex_core.get_block_reward(1), 40.0)
-        self.assertEqual(winex_core.get_block_reward(125000), 40.0)
-        self.assertEqual(winex_core.get_block_reward(125001), 20.0)
-        self.assertEqual(winex_core.get_block_reward(250001), 10.0)
+        F = winex_core.FORK_V41_HEIGHT
+        self.assertEqual(winex_core.get_block_reward(F - 1), 40.0)
+        self.assertEqual(winex_core.get_block_reward(F), 4.0)
+        # v4.1: halvings land where the legacy-equivalent height crosses 125001 / 250001.
+        first = F + (125001 - F) * 10
+        second = F + (250001 - F) * 10
+        self.assertEqual(winex_core.get_block_reward(first - 1), 4.0)
+        self.assertEqual(winex_core.get_block_reward(first), 2.0)
+        self.assertEqual(winex_core.get_block_reward(second), 1.0)
 
 if __name__ == "__main__":
     unittest.main()

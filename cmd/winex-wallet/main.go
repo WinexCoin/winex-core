@@ -2594,9 +2594,9 @@ Type 'help' for available commands.
       <div class="mono" style="line-height:2; font-size:12px; color:var(--text-secondary); background:var(--bg-card); padding:18px; border-radius:4px;">
 Protocol: WINEX (WNX) Sovereign Layer-1 Proof-of-Work
 Consensus Algorithm: Dual-Pass SHA-256 Mining Hash Engine
-Block Reward: 40.0000 WNX (Halving every 125,000 blocks)
+Block Reward: 4.0000 WNX per 90s block since v4.1.0 (block #1,200)
 Finite Lifetime Supply: 12,100,000.0000 WNX (Deflationary Hard Cap)
-Halving Epoch Interval: 125,000 Blocks
+Halving Epoch Interval: 1,250,000 Blocks
 Transaction Fees: 0.0000 WNX Zero Protocol Fee
 Key Derivation: SECP256k1 + RFC 6979 Deterministic Signatures
 Cold Storage: AES-256-GCM Password Encrypted Local Keystore

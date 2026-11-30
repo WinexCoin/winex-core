@@ -127,12 +127,20 @@ func (s *stratumServer) notify(sc *stratumConn, clean bool) {
 func (s *stratumServer) jobRefresher() {
 	lastPrev := ""
 	lastPush := time.Now()
+	lastTarget := new(big.Int)
 	for {
 		time.Sleep(2 * time.Second)
 		tip, _, _, _ := s.eng.ChainSnapshot()
-		if tip != lastPrev || time.Since(lastPush) > 45*time.Second {
-			clean := tip != lastPrev
+		// v4.1: the required target eases with wall-clock time (180s decay, 360s floor). Push a new
+		// job as soon as it is at least twice as easy, so miners switch to the lowered target at once.
+		curTarget, _ := new(big.Int).SetString(s.eng.GetMiningTemplate()["target"].(string), 16)
+		eased := curTarget != nil && lastTarget.Sign() > 0 && curTarget.Cmp(new(big.Int).Lsh(lastTarget, 1)) >= 0
+		if tip != lastPrev || eased || time.Since(lastPush) > 45*time.Second {
+			clean := tip != lastPrev || eased
 			lastPrev, lastPush = tip, time.Now()
+			if curTarget != nil {
+				lastTarget = curTarget
+			}
 			s.mu.Lock()
 			list := make([]*stratumConn, 0, len(s.conns))
 			for c := range s.conns {

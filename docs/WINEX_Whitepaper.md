@@ -14,7 +14,7 @@
 
 WINEX (WNX) is an autonomous, decentralized Layer-1 Proof-of-Work (PoW) cryptocurrency protocol engineered to deliver mathematically scarce, non-custodial electronic cash without reliance on centralized validator cartels, fractional-reserve intermediaries, or opaque staking locks. Operating on a double-pass SHA-256 consensus algorithm, WINEX enforces a strictly capped monetary hard cap of **12,100,000 WNX** divided into **10,000,000 WNX** distributed exclusively via competitive Proof-of-Work block mining over an approximate 35-year horizon, and **2,100,000 WNX** allocated transparently at the Genesis block to the on-chain Genesis Ecosystem, Liquidity, and Infrastructure Reserve.
 
-WINEX combines the battle-tested economic principles of Satoshi Nakamoto's PoW architecture with modern decentralized systems engineering: a 15-minute (900-second) target block interval with real-time Emergency Difficulty Adjustment (EDA), client-side SECP256k1 elliptic curve signatures with low-S canonical ECDSA verification, an embedded peer-to-peer node daemon inside all desktop client distributions, and a complete Bitcoin-compatible JSON-RPC 2.0 hot-wallet engine engineered specifically for seamless centralized exchange (CEX) and mining pool integration.
+WINEX combines the battle-tested economic principles of Satoshi Nakamoto's PoW architecture with modern decentralized systems engineering: a 90-second target block interval (v4.1.0, from block #1,200) with a per-block LWMA difficulty adjustment and a 180s–360s Emergency Difficulty Decay, client-side SECP256k1 elliptic curve signatures with low-S canonical ECDSA verification, an embedded peer-to-peer node daemon inside all desktop client distributions, and a complete Bitcoin-compatible JSON-RPC 2.0 hot-wallet engine engineered specifically for seamless centralized exchange (CEX) and mining pool integration.
 
 ---
 
@@ -113,7 +113,7 @@ To prevent malicious miners from gaming difficulty retargeting windows via time-
 
 ## 4. Dynamic Difficulty Retargeting & Security Model
 
-WINEX is calibrated for a stable block propagation cadence of **15.0 minutes (900 seconds)** per block. This interval balances rapid global network synchronization across high-latency international peer connections with minimal orphan block rates.
+Since the **v4.1.0 hard fork (block #1,200)** WINEX targets a block cadence of **90 seconds**. Blocks #1–#1,199 were produced under the original **900-second** rules described in sections 4.1–4.2, which remain in force for validating that history. Section 4.4 specifies the current algorithm.
 
 ### 4.1 Retargeting Mechanism & Sliding Window
 Rather than Bitcoin's fixed 2,016-block step retargeting (which is susceptible to chain halts if significant hashrate suddenly leaves), WINEX employs continuous sliding-window velocity tracking.
@@ -135,6 +135,16 @@ $$\text{Target}_{\text{adjusted}} = \min\left(\text{Target}_{\text{cap}}, \, \te
 To prevent adversarial miners from manipulating difficulty down to trivial zero-work levels, the protocol enforces an immutable numerical target ceiling:
 $$\text{Target}_{\text{cap}} = \texttt{0x0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff}$$
 Under no circumstances can the target exceed $\text{Target}_{\text{cap}}$. Every valid block produced on the WINEX mainnet is mathematically guaranteed to exhibit at least 4 leading hexadecimal zeroes of verified Proof-of-Work.
+
+### 4.4 v4.1.0: 90-Second Blocks, LWMA Retargeting & Emergency Difficulty Decay
+From block **#1,200** every block is retargeted individually with a **Linearly Weighted Moving Average (LWMA)** over the last **30** blocks, aiming at a **90-second** average. Recent solve times carry the most weight, so the network re-locks onto 90 seconds within a few blocks after hashrate joins or leaves. Solve times are clamped to $[1, 540]$ seconds, and all arithmetic is integer-only so the Go node and the Python gateway compute bit-identical targets.
+
+To guarantee the chain never stalls, the required target eases with the block's own timestamp:
+- up to **180 s** after the parent: the LWMA target applies;
+- between **180 s and 360 s**: the target doubles every 30 seconds;
+- from **360 s**: the target is the minimum-difficulty floor $\text{Target}_{\text{cap}}$, which any active CPU/GPU miner meets almost immediately.
+
+Every block still needs a real double SHA-256 Proof-of-Work hash meeting its target; nothing is bypassed. To stop miners from faking elapsed time, a block timestamp must be greater than the median of the previous 11 timestamps and at most **120 s** ahead of network time. Block templates and Stratum jobs are recomputed as time passes, and miners receive a new job as soon as the target becomes at least twice as easy.
 
 ---
 
@@ -163,7 +173,7 @@ The total hard cap of 12.1M WNX is composed of two distinct, transparent on-chai
    │             PoW Public Mining Pool: 10,000,000 WNX            │ Genesis Vault: 2.1M  │
    │                           (82.64%)                            │       (17.36%)       │
    │  • 100% Mined via SHA-256 Proof of Work                       │ • CEX Listing Grants │
-   │  • 40 WNX initial reward, halving every 125,000 blocks        │ • Market Liquidity   │
+   │  • 4 WNX / 90s block, halving every 1,250,000 blocks          │ • Market Liquidity   │
    │  • Distributed permissionlessly to global miners              │ • Stratum Pools & Dev│
    └───────────────────────────────────────────────────────────────┴──────────────────────┘
 ```
@@ -181,36 +191,38 @@ $$\textbf{Genesis Vault Address: } \texttt{WNX5B15097CB2203643C472AB992FA9FB1A}$
 4. **Core Infrastructure & Engineering Grants:** Supporting long-term development of full-node software, hardware wallet firmware integrations, mobile SPV clients, and public block explorer hosting.
 
 ### 5.4 Block Subsidy Emission & Halving Schedule
-The PoW emission pool of 10,000,000 WNX is distributed through an initial block reward of **40.0000 WNX**, halving every **125,000 blocks** (~3.56 years at 900-second target block cadence):
-$$\text{Subsidy}(h) = 40.0000 \times \left(\frac{1}{2}\right)^{\left\lfloor \frac{h}{125000} \right\rfloor}$$
+The PoW emission pool of 10,000,000 WNX was distributed at **40.0000 WNX** per 900-second block until block #1,199. From the v4.1.0 fork (block #1,200) the subsidy is **4.0000 WNX** per 90-second block — the same emission per hour — and halves every **1,250,000 blocks** (~3.56 years). Post-fork heights are mapped to a legacy-equivalent height so halvings fall at exactly the same points in time as the original schedule:
+$$h_{eq} = 1200 + \left\lfloor \frac{h - 1200}{10} \right\rfloor, \qquad \text{Subsidy}(h \ge 1200) = 4.0000 \times \left(\frac{1}{2}\right)^{\left\lfloor \frac{h_{eq} - 1}{125000} \right\rfloor}$$
 
 ```
-   Block Reward (WNX)
-    40 ┼───────────────────────┐
-       │                       │  Epoch 0: 40 WNX (5.0M WNX mined)
-    20 ┼                       └───────────────────┐
-       │                                           │  Epoch 1: 20 WNX (2.5M WNX mined)
-    10 ┼                                           └───────────────────┐
-       │                                                               │  Epoch 2: 10 WNX
-     5 ┼                                                               └───────────────
+   Block Reward (WNX per 90s block; emission per hour shown relative to Epoch 0)
+     4 ┼───────────────────────┐
+       │                       │  Epoch 0: 4 WNX (5.0M WNX mined)
+     2 ┼                       └───────────────────┐
+       │                                           │  Epoch 1: 2 WNX (2.5M WNX mined)
+     1 ┼                                           └───────────────────┐
+       │                                                               │  Epoch 2: 1 WNX
+   0.5 ┼                                                               └───────────────
      0 ┼───────────────────────┬───────────────────┬───────────────────┬───────────────►
-       0                    125,000             250,000             375,000       Blocks
+       0                 1,239,210           2,489,210           3,739,210       Blocks
 ```
 
 #### Detailed Halving Epoch Table:
 
 | Epoch | Block Range | Reward / Block | Total Mined in Epoch | Cumulative PoW Mined | Approx. Calendar Years |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **0** | $0 - 124,999$ | $40.0000\text{ WNX}$ | $5,000,000\text{ WNX}$ | $5,000,000\text{ WNX}$ ($50.00\%$) | Years $0.0 - 3.56$ |
-| **1** | $125,000 - 249,999$ | $20.0000\text{ WNX}$ | $2,500,000\text{ WNX}$ | $7,500,000\text{ WNX}$ ($75.00\%$) | Years $3.56 - 7.13$ |
-| **2** | $250,000 - 374,999$ | $10.0000\text{ WNX}$ | $1,250,000\text{ WNX}$ | $8,750,000\text{ WNX}$ ($87.50\%$) | Years $7.13 - 10.69$ |
-| **3** | $375,000 - 499,999$ | $5.0000\text{ WNX}$ | $625,000\text{ WNX}$ | $9,375,000\text{ WNX}$ ($93.75\%$) | Years $10.69 - 14.25$ |
-| **4** | $500,000 - 624,999$ | $2.5000\text{ WNX}$ | $312,500\text{ WNX}$ | $9,687,500\text{ WNX}$ ($96.88\%$) | Years $14.25 - 17.82$ |
-| **5** | $625,000 - 749,999$ | $1.2500\text{ WNX}$ | $156,250\text{ WNX}$ | $9,843,750\text{ WNX}$ ($98.44\%$) | Years $17.82 - 21.38$ |
-| **6** | $750,000 - 874,999$ | $0.6250\text{ WNX}$ | $78,125\text{ WNX}$ | $9,921,875\text{ WNX}$ ($99.22\%$) | Years $21.38 - 24.94$ |
-| **7** | $875,000 - 999,999$ | $0.3125\text{ WNX}$ | $39,062.5\text{ WNX}$ | $9,960,937.5\text{ WNX}$ ($99.61\%$) | Years $24.94 - 28.51$ |
-| **8** | $1,000,000 - 1,124,999$ | $0.15625\text{ WNX}$ | $19,531.25\text{ WNX}$ | $9,980,468.75\text{ WNX}$ ($99.80\%$) | Years $28.51 - 32.07$ |
-| **9+**| $\ge 1,125,000$ | Continuously Halves | Remaining Pool | $\to 10,000,000\text{ WNX}$ ($100.00\%$) | ~Year $35.6+$ |
+| **0** | $0 - 1,239,209$ | $40\text{ WNX} \to 4.0000\text{ WNX}^{*}$ | $5,000,000\text{ WNX}$ | $5,000,000\text{ WNX}$ ($50.00\%$) | Years $0.0 - 3.56$ |
+| **1** | $1,239,210 - 2,489,209$ | $2.0000\text{ WNX}$ | $2,500,000\text{ WNX}$ | $7,500,000\text{ WNX}$ ($75.00\%$) | Years $3.56 - 7.13$ |
+| **2** | $2,489,210 - 3,739,209$ | $1.0000\text{ WNX}$ | $1,250,000\text{ WNX}$ | $8,750,000\text{ WNX}$ ($87.50\%$) | Years $7.13 - 10.69$ |
+| **3** | $3,739,210 - 4,989,209$ | $0.5000\text{ WNX}$ | $625,000\text{ WNX}$ | $9,375,000\text{ WNX}$ ($93.75\%$) | Years $10.69 - 14.25$ |
+| **4** | $4,989,210 - 6,239,209$ | $0.2500\text{ WNX}$ | $312,500\text{ WNX}$ | $9,687,500\text{ WNX}$ ($96.88\%$) | Years $14.25 - 17.82$ |
+| **5** | $6,239,210 - 7,489,209$ | $0.1250\text{ WNX}$ | $156,250\text{ WNX}$ | $9,843,750\text{ WNX}$ ($98.44\%$) | Years $17.82 - 21.38$ |
+| **6** | $7,489,210 - 8,739,209$ | $0.0625\text{ WNX}$ | $78,125\text{ WNX}$ | $9,921,875\text{ WNX}$ ($99.22\%$) | Years $21.38 - 24.94$ |
+| **7** | $8,739,210 - 9,989,209$ | $0.03125\text{ WNX}$ | $39,062.5\text{ WNX}$ | $9,960,937.5\text{ WNX}$ ($99.61\%$) | Years $24.94 - 28.51$ |
+| **8** | $9,989,210 - 11,239,209$ | $0.015625\text{ WNX}$ | $19,531.25\text{ WNX}$ | $9,980,468.75\text{ WNX}$ ($99.80\%$) | Years $28.51 - 32.07$ |
+| **9+**| $\ge 11,239,210$ | Continuously Halves | Remaining Pool | $\to 10,000,000\text{ WNX}$ ($100.00\%$) | ~Year $35.6+$ |
+
+$^{*}$ 40 WNX per 900-second block for blocks #1–#1,199, then 4 WNX per 90-second block from the v4.1.0 fork; Epoch 0 still emits exactly 5,000,000 WNX ($1,199 \times 40 + 1,238,010 \times 4$).
 
 Once the 10,000,000 WNX PoW mining pool is completely exhausted, the block subsidy cleanly drops to zero ($\text{Subsidy} = 0$), and network validators will be incentivized exclusively via transaction fees voluntarily attached by transaction senders.
 
