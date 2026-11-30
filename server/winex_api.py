@@ -657,7 +657,7 @@ def download_wallet_pkg(request: Request):
 def download_windows_setup_zip(request: Request):
     check_download_auth(request)
     return RedirectResponse(
-        url="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Setup.zip",
+        url="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Suite.zip",  # no installer is published; serve the portable suite
         status_code=302
     )
 
@@ -666,7 +666,7 @@ def download_windows_setup_zip(request: Request):
 def download_setup_exe(request: Request):
     check_download_auth(request)
     return RedirectResponse(
-        url="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Setup.exe",
+        url="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Suite.zip",  # no installer is published; serve the portable suite
         status_code=302
     )
 
@@ -2362,13 +2362,13 @@ def download_page(request: Request):
   </p>
 
   <div class="suite-btn-row" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-    <a href="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Setup.zip" class="suite-btn-primary" style="background:#10b981;">
+    <a href="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Suite.zip" class="suite-btn-primary" style="background:#10b981;">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
-      Download Setup Wizard (.zip)
+      Download Windows Suite v4.1.0 (.zip)
     </a>
-    <a href="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Suite.zip" class="suite-btn-secondary" style="border:1px solid var(--border-strong); padding:10px 18px; border-radius:6px; color:var(--text-main); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
+    <a href="https://github.com/WinexCoin/winex-core/releases/latest" class="suite-btn-secondary" style="border:1px solid var(--border-strong); padding:10px 18px; border-radius:6px; color:var(--text-main); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
-      Portable Suite (.zip)
+      All v4.1.0 Builds &amp; Checksums
     </a>
   </div>
 
