@@ -55,6 +55,16 @@ else
     echo "[*] Downloading verified WINEX Linux release from GitHub (WinexCoin/winex-core)..."
     curl -fSL "https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Linux_Suite.zip" -o "$TMP_ZIP" || \
     curl -fSL "https://winexcoin.com/downloads/WINEX_Linux_Suite.zip" -o "$TMP_ZIP"
+    # Verify the archive against the release's published SHA-256 checksums before installing anything.
+    SUMS_URL="https://github.com/WinexCoin/winex-core/releases/latest/download/SHA256SUMS.txt"
+    EXPECTED="$(curl -fsSL "$SUMS_URL" | awk '$2=="WINEX_Linux_Suite.zip"{print $1}')"
+    ACTUAL="$(sha256sum "$TMP_ZIP" | awk '{print $1}')"
+    if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+        echo "[!] SHA-256 verification FAILED for WINEX_Linux_Suite.zip (expected: ${EXPECTED:-unavailable}, got: $ACTUAL). Aborting."
+        rm -f "$TMP_ZIP"
+        exit 1
+    fi
+    echo "[✓] SHA-256 verified: $ACTUAL"
     unzip -o -q "$TMP_ZIP" -d "$BIN_DIR"
     rm -f "$TMP_ZIP"
     [ -f "$BIN_DIR/WINEX_Wallet_Linux" ] && mv -f "$BIN_DIR/WINEX_Wallet_Linux" "$BIN_DIR/WINEX_Wallet"

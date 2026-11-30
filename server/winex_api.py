@@ -17,6 +17,26 @@ from winex_core import (
 
 V41_HALVING_INTERVAL_BLOCKS = HALVING_INTERVAL_BLOCKS * V41_BLOCKS_PER_LEGACY_BLOCK  # 1,250,000
 
+_RELEASE_CACHE = {"tag": "v4.1.0", "checked": 0.0}
+
+
+def latest_release_tag() -> str:
+    """Tag of the latest GitHub release (cached 15 min; falls back to the last known tag)."""
+    import re
+    import requests as _rq
+    now = time.time()
+    if now - _RELEASE_CACHE["checked"] > 900:
+        _RELEASE_CACHE["checked"] = now
+        try:
+            r = _rq.get("https://api.github.com/repos/WinexCoin/winex-core/releases/latest",
+                        headers={"Accept": "application/vnd.github+json", "User-Agent": "winexcoin-site"}, timeout=3)
+            tag = r.json().get("tag_name", "") if r.status_code == 200 else ""
+            if re.fullmatch(r"v\d+\.\d+\.\d+", tag or ""):
+                _RELEASE_CACHE["tag"] = tag
+        except Exception:
+            pass
+    return _RELEASE_CACHE["tag"]
+
 
 def current_block_time() -> int:
     return V41_TARGET_BLOCK_TIME if chain.get_height() + 1 >= FORK_V41_HEIGHT else int(TARGET_BLOCK_TIME)
@@ -2307,7 +2327,7 @@ def download_page(request: Request):
     <div class="panel-title">
       <svg viewBox="0 0 24 25" style="width:18px; height:18px;" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M10.06 5.86a.2.2 0 0 0-.16.11q-.06.1-.1.1-.05.01-.05-.05 0-.13.2-.16zm.92.15q-.05 0-.12-.07a.2.2 0 0 0-.19-.05q.26-.12.34.02l.02.04q0 .04-.05.06m-3.72 4.52h-.01a.1.1 0 0 0-.05.04l-.05.12-.06.16-.1.13q-.12.12-.02.13.05 0 .14-.08.08-.07.13-.18l.02-.08.02-.07.02-.04v-.08l-.01-.02zm9.06 3.81q0-.19-.58-.44l.13-.56.04-.24v-.24l-.01-.2q0-.13-.04-.25v.01l-.1-.48-.05-.28q-.16-.62-.5-1.1v.01q-.3-.48-.75-.79h-.01q.36.36.6.86v.01a4 4 0 0 1 .57 2.98v-.03a.54.54 0 0 1-.53.44q-.34.05-.4-.2a3 3 0 0 1-.1-.88v-.02q0-.6-.12-1.15v.04q-.09-.44-.22-.78l.02.05a3 3 0 0 0-.22-.5l.01.01-.3-.42-.08-.07q-.13-.62-.34-1.14l.02.05a3 3 0 0 0-.32-.6l-.24-.33v-.02a1.1 1.1 0 0 1-.1-1v.01a1 1 0 0 0 .04-.53q-.05-.17-.47-.26a2 2 0 0 1-.48-.2l.01.01q-.16-.1-.36-.16h-.01q-.09-.01-.12-.28v-.11q0-.24.09-.44.1-.25.37-.28h.08c.21 0 .4.13.46.31a.8.8 0 0 1 .05.63q-.12.2-.02.27.1.09.31 0 .14-.03.14-.37v-.4q-.04-.3-.15-.54v.01a1 1 0 0 0-.21-.32 1 1 0 0 0-.25-.16l-.28-.08h-.01q-1.14.09-.94 1.42l-.02.16a.5.5 0 0 0-.3-.11 2 2 0 0 0-.37 0h.01q-.13.03-.16-.05v-.13q0-.45-.18-.84v.02a.6.6 0 0 0-.47-.36h-.01q-.31.02-.43.28-.15.29-.17.64v.05q0 .18.04.35.03.21.14.4V6q.07.17.16.14a.3.3 0 0 0 .16-.14q.04-.1-.07-.09-.07 0-.16-.15a1 1 0 0 1-.1-.36v-.05q0-.2.1-.34a.4.4 0 0 1 .36-.15q.2.03.28.22.1.2.1.42 0 .13-.02.24-.2.11-.32.3a1 1 0 0 1-.3.24l-.21.14a1 1 0 0 0-.17.28v.05q0 .1.08.14.16.09.27.21l.16.2q.09.1.2.14.17.06.38.07h.08q.54 0 1.02-.17h-.02l.24-.07.37-.1.32-.15q.13-.06.22-.18.1-.15.2-.08.06.03.08.08v.03q0 .07-.03.1a.3.3 0 0 1-.18.1q-.37.12-.64.25l.04-.02-.48.2q-.32.16-.72.25h-.02a3 3 0 0 1-.86-.02h.02q-.11-.01-.1.02.07.12.18.2a1 1 0 0 0 .71.24q.2-.02.4-.08h-.02q.22-.07.4-.15h-.02a5 5 0 0 0 .67-.36l.25-.12h.01a.3.3 0 0 1 .19-.03q.08.03.09.11l-.01.05-.04.05-.07.05-.29.16-.1.04q-.4.22-.73.48l.01-.01q-.3.24-.68.44l-.02.01a.5.5 0 0 1-.52.01q-.41-.3-.66-.76-.24-.34-.27-.24l-.01.09v.02q-.02.33-.16.6-.15.33-.31.58-.16.28-.22.6v.02a1 1 0 0 0 .12.67q-.25.06-.67.95-.34.66-.5 1.46v.03a8 8 0 0 0-.01.9q0 .26-.07.47-.08.24-.3.02-.37-.4-.38-.98v-.01a2 2 0 0 1 .04-.61v.01q.04-.2-.01-.19l-.04.06a1.9 1.9 0 0 0 .1 1.77v-.01q.1.18.26.3.22.16.26.2.51.51 1.07.95l.03.02q.9.7.99.8.17.16.18.4v.04c0 .36-.28.65-.63.67q.15.26.31.48v-.01q.18.25.29.55v.02a3 3 0 0 1 .08.75q.48-.26.07-.98l-.11-.17-.12-.19a.3.3 0 0 1 .13-.1l.1-.02q.06 0 .12.05.48.55 1.76.38c.76 0 1.44-.36 1.87-.92q.25-.4.37-.32.13.06.1.55-.07.54-.25 1v-.03a1 1 0 0 0-.06.4q.04.15.26.17l.15-.82q.1-.42.14-.92v-.11q0-.38-.07-.73v.03a6 6 0 0 1-.07-1.04v-.03q0-.41.24-.71a.7.7 0 0 1 .54-.19v-.01a.6.6 0 0 1 .36-.55 1.3 1.3 0 0 1 .78-.11q.36.03.65.24M9.67 5.57a.6.6 0 0 0-.03-.32q-.06-.13-.12-.15-.1-.03-.1.07.01.04.06.07.11 0 .07.15-.04.22.09.22.03 0 .03-.03m4.44 2.1q-.02-.09-.07-.13l-.14-.05-.15-.06-.1-.09-.08-.08-.06-.07-.04-.04-.04.01q-.15.17.07.47.15.23.41.33h.02q.1 0 .14-.09a.3.3 0 0 0 .04-.21M12.22 5.4a.4.4 0 0 0-.17-.34q-.06-.04-.1-.04t-.08.03v.04l.05.03q.15.04.2.33 0 .03.08-.02zm.57-2.47-.02-.06-.1-.07-.35-.22q-.08 0-.12.08a.2.2 0 0 0-.01.14v.13l-.07.11-.06.1q-.01.01.03.09l.04.01.04-.01.12-.1.16-.1h.1l.16-.03a.1.1 0 0 0 .09-.07m6 14.21q.18.1.32.26.1.1.13.25v.06l-.03.19q-.05.14-.16.23l-.24.2h-.01l-.3.2h-.02a12 12 0 0 1-.96.48q-.5.27-.92.6l.02-.01q-.44.34-.81.68-.29.2-.67.2h-.05a2 2 0 0 1-.95-.15h.01a1 1 0 0 1-.31-.25l-.17-.26a.5.5 0 0 0-.24-.21 1 1 0 0 0-.49-.1h-1.99l-.62.03q-.46 0-.85.16h.01q-.32.1-.57.32-.2.17-.45.29-.24.13-.53.13h-.05a5 5 0 0 1-1.2-.34l.03.01c-.42-.17-.94-.32-1.47-.44l-.08-.02a14 14 0 0 0-1.07-.2l-.42-.1a1 1 0 0 1-.36-.15 1 1 0 0 1-.17-.2 1 1 0 0 1 .07-.71q.12-.25.19-.55v-.08q0-.2-.04-.38v.01l-.1-.45q-.05-.16-.05-.35v-.05q0-.16.1-.27a1 1 0 0 1 .62-.15h.02q.33 0 .62-.13h-.01q.26-.15.44-.37a1 1 0 0 0 .13-.54q.08.15.08.37a.9.9 0 0 1-.41.75 1.4 1.4 0 0 1-.9.16h.01q-.36-.03-.45.1-.15.16.05.61l.1.2H3.6l.09.18.04.18.02.24q-.05.28-.19.52a1 1 0 0 0-.14.5q.03.18.39.28l.9.2 1.05.2.78.24q.54.17.88.25a2 2 0 0 0 .6.04h-.01q.4-.04.68-.3.21-.2.25-.5v-.07q0-.3-.09-.57v.01q-.08-.31-.2-.56v.01l-.2-.38a23 23 0 0 0-1.83-2.6l.03.04q-.72-.8-1.2-.43-.11.1-.16-.16a2 2 0 0 1-.02-.4q.01-.3.11-.56.12-.27.26-.5v.01q.12-.2.22-.43v-.01l.6-1.6q.15-.37.33-.67l-.01.03q.17-.32.41-.57.79-.9 1.3-2.02l.01-.05a41 41 0 0 1-.17-3.49q0-.76.27-1.42l-.01.02q.38-.75 1.11-1.1l.01-.01a2.3 2.3 0 0 1 1.11-.22h.07q.56 0 1.08.15l-.03-.01q.54.15.95.44.64.5.96 1.27v.02a3 3 0 0 1 .32 1.57v-.01.2q0 1.11.33 2.12l-.02-.05q.46 1.36 1.41 2.31.66.75 1.04 1.69l.02.04q.4.89.62 1.97l.01.05a4 4 0 0 1 .05.91v-.01q0 .31-.13.6v-.01q-.1.21-.2.23a.5.5 0 0 0-.25.2l-.3.38q-.16.21-.41.35h-.01a1.2 1.2 0 0 1-.65.15l-.34-.05h.01a1 1 0 0 1-.24-.15l-.14-.16-.12-.2v-.02l-.1-.2q-.23-.4-.43-.32-.21.07-.3.52a2 2 0 0 0 .08 1.04v-.01a5 5 0 0 1 0 2.1v-.03q-.04.14-.04.31 0 .43.24.75a.9.9 0 0 0 .77.35q.53-.05.9-.38.42-.37.92-.68l.03-.02q.47-.25 1.05-.44l.04-.01q.48-.15.83-.4v.01q.25-.2.19-.36a.6.6 0 0 0-.26-.3q-.25-.16-.54-.25h-.01a.9.9 0 0 1-.53-.5v-.01q-.16-.32-.16-.72v-.11a.7.7 0 0 1 .17-.45q0 .33.08.62v-.02q.07.24.16.45v-.02q.08.18.21.3.1.12.22.2z"></path></svg>
       WINEX Linux Sovereign Suite
-      <span class="badge-ver">v4.2.0</span>
+      <span class="badge-ver">{{WINEX_RELEASE}}</span>
     </div>
     <span class="badge-ver" style="color:#22c55e; border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.08);">Verified x86_64</span>
   </div>
@@ -2338,11 +2358,11 @@ def download_page(request: Request):
   </div>
 
   <ul class="suite-info-list" style="margin-top:20px;">
-    <li><strong>Verified GitHub Source:</strong> Terminal 1-click installer fetches and verifies the official suite directly from <a href="https://github.com/WinexCoin/winex-core/releases" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">GitHub Releases (WinexCoin/winex-core)</a>.</li>
+    <li><strong>Verified GitHub Source:</strong> The installer downloads the latest release suite and checks its SHA-256 against the release's <code>SHA256SUMS.txt</code> before installing, directly from <a href="https://github.com/WinexCoin/winex-core/releases" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">GitHub Releases (WinexCoin/winex-core)</a>.</li>
     <li>Suite contains: <code>WINEX_Wallet_Linux</code>, <code>WINEX_Node_Linux</code>, <code>WINEX_Miner_Linux</code>.</li>
     <li>Zero external dependencies &bull; Built-in local P2P full node auto-starts with Wallet or Miner.</li>
-    <li>Auto-configures desktop entries and terminal command shortcuts in <code>~/.local/bin</code>.</li>
-    <li>Minimum Requirements: glibc &ge; 2.28 (Ubuntu 20+, Debian 10+, Fedora 36+, Arch Linux).</li>
+    <li>Adds application-menu entries and the <code>winex-wallet</code> / <code>winex-node</code> / <code>winex-miner</code> commands in <code>~/.local/bin</code>; nothing is placed on the desktop.</li>
+    <li>Requirements: any 64-bit x86_64 Linux (statically linked binaries; arm64 builds are on the release page). Re-run the same command at any time to update in place &mdash; your keys in <code>~/.winex</code> are kept.</li>
   </ul>
 
   <div class="setup-guide-wrap">
@@ -2354,17 +2374,17 @@ def download_page(request: Request):
       <div class="setup-step-card">
         <span class="step-num">1</span>
         <div class="step-heading">Install via Terminal</div>
-        <div class="step-desc">Run the 1-click curl command above. It automatically pulls authenticated binaries from GitHub and places launchers on your desktop.</div>
+        <div class="step-desc">Run the curl command above. It downloads the latest release from GitHub, verifies its SHA-256 checksum and adds WINEX Wallet, Miner and Node to your application menu.</div>
       </div>
       <div class="setup-step-card">
         <span class="step-num">2</span>
         <div class="step-heading">Open Sovereign Wallet</div>
-        <div class="step-desc">Installer places shortcuts right onto your <strong>Desktop/WINEX</strong>. Double-click <strong>WINEX Wallet</strong> — it auto-starts your node and creates your secure key.</div>
+        <div class="step-desc">Open <strong>WINEX Wallet</strong> from your application menu (or run <code>winex-wallet</code>) &mdash; it auto-starts your node and creates your secure key.</div>
       </div>
       <div class="setup-step-card">
         <span class="step-num">3</span>
         <div class="step-heading">Start Mining (CPU / GPU)</div>
-        <div class="step-desc">Double-click <strong>WINEX Miner</strong> on your Desktop, paste your address, choose CPU/GPU mode and intensity to mine blocks.</div>
+        <div class="step-desc">Open <strong>WINEX Miner</strong> from your application menu (or run <code>winex-miner</code>), paste your address, choose CPU/GPU mode and intensity to mine blocks.</div>
       </div>
     </div>
   </div>
@@ -2376,30 +2396,31 @@ def download_page(request: Request):
     <div class="panel-title">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M2 3.5L10.5 2.3V11.2H2V3.5M2 12.8H10.5V21.7L2 20.5V12.8M11.8 2.1L22 0.7V11.2H11.8V2.1M11.8 12.8H22V23.3L11.8 21.9V12.8Z"/></svg>
       WINEX Windows Sovereign Suite
-      <span class="badge-ver">v4.2.0</span>
+      <span class="badge-ver">{{WINEX_RELEASE}}</span>
     </div>
     <span class="badge-ver" style="color:#22c55e; border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.08);">64-bit Windows</span>
   </div>
 
   <p style="color:var(--text-muted); font-size:14px;">
-    Modern 1-Click Setup wizard with clean install options and automatic desktop shortcuts, or portable verified zip suite.
+    Portable suite: no installer and no administrator rights needed. Extract and run.
   </p>
 
   <div class="suite-btn-row" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
     <a href="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_Windows_Suite.zip" class="suite-btn-primary" style="background:#10b981;">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
-      Download Windows Suite v4.1.0 (.zip)
+      Download Windows Suite {{WINEX_RELEASE}} (.zip)
     </a>
     <a href="https://github.com/WinexCoin/winex-core/releases/latest" class="suite-btn-secondary" style="border:1px solid var(--border-strong); padding:10px 18px; border-radius:6px; color:var(--text-main); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
-      All v4.1.0 Builds &amp; Checksums
+      All {{WINEX_RELEASE}} Builds &amp; Checksums
     </a>
   </div>
 
   <ul class="suite-info-list" style="margin-top:16px;">
     <li><strong>Verified GitHub Source:</strong> Windows releases are hosted on and downloaded directly from <a href="https://github.com/WinexCoin/winex-core/releases" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">GitHub Releases (WinexCoin/winex-core)</a>.</li>
-    <li><strong>WINEX_Setup.exe:</strong> Automated installer wizard with Clean Installation option to safely configure Desktop &amp; Start Menu shortcuts.</li>
-    <li><strong>Package Contents:</strong> <code>WINEX_Setup.exe</code>, <code>INSTALL_INSTRUCTIONS.txt</code>, <code>README.txt</code>.</li>
+    <li><strong>Package Contents:</strong> <code>WINEX_Wallet.exe</code>, <code>WINEX_Node.exe</code>, <code>WINEX_Miner.exe</code>, <code>README.md</code>.</li>
+    <li><strong>Checksums:</strong> compare the zip with <code>SHA256SUMS.txt</code> on the release page (<code>certutil -hashfile WINEX_Windows_Suite.zip SHA256</code>).</li>
+    <li><strong>Updating:</strong> close the wallet and replace the <code>.exe</code> files with the new ones. Your keys live in <code>%USERPROFILE%&#92;.winex</code> and are kept.</li>
     <li>Compatibility: Windows 10, Windows 11, Windows Server (x86_64). Zero administrator UAC prompt required.</li>
   </ul>
 
@@ -2412,17 +2433,17 @@ def download_page(request: Request):
       <div class="setup-step-card">
         <span class="step-num">1</span>
         <div class="step-heading">Download &amp; Extract</div>
-        <div class="step-desc">Download <code>WINEX_Windows_Setup.zip</code> and run <code>WINEX_Setup.exe</code>. If Windows SmartScreen appears, click <strong>"More info"</strong> then <strong>"Run anyway"</strong>.</div>
+        <div class="step-desc">Download <code>WINEX_Windows_Suite.zip</code> and extract it to a folder of your choice. If Windows SmartScreen appears, click <strong>"More info"</strong> then <strong>"Run anyway"</strong>.</div>
       </div>
       <div class="setup-step-card">
         <span class="step-num">2</span>
         <div class="step-heading">Launch Wallet</div>
-        <div class="step-desc">Open <strong>WINEX Wallet</strong> from your Desktop or Start Menu. It unlocks your non-custodial vault and syncs to the peer mesh automatically.</div>
+        <div class="step-desc">Double-click <strong>WINEX_Wallet.exe</strong> in the extracted folder. It unlocks your non-custodial vault and syncs to the peer mesh automatically.</div>
       </div>
       <div class="setup-step-card">
         <span class="step-num">3</span>
         <div class="step-heading">Run PoW Miner</div>
-        <div class="step-desc">Launch <strong>WINEX Miner</strong> from your Desktop shortcut to start dual-pass SHA-256 block creation.</div>
+        <div class="step-desc">Double-click <strong>WINEX_Miner.exe</strong> to start dual-pass SHA-256 block creation.</div>
       </div>
     </div>
   </div>
@@ -2434,7 +2455,7 @@ def download_page(request: Request):
     <div class="panel-title">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.92-2.85-.9.04-1.99.6-2.61 1.34-.55.63-.99 1.66-.86 2.69.98.08 2.01-.52 2.55-1.18z"/></svg>
       WINEX macOS Sovereign Suite
-      <span class="badge-ver">v4.2.0</span>
+      <span class="badge-ver">{{WINEX_RELEASE}}</span>
     </div>
     <span class="badge-ver" style="color:#22c55e; border-color:rgba(34,197,94,0.3); background:rgba(34,197,94,0.08);">Universal Apple Silicon &amp; Intel</span>
   </div>
@@ -2467,7 +2488,7 @@ def download_page(request: Request):
   <div class="suite-btn-row">
     <a href="https://github.com/WinexCoin/winex-core/releases/latest/download/WINEX_macOS_Suite.zip" class="suite-btn-primary">
       <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
-      Download macOS Suite (.zip)
+      Download macOS Suite {{WINEX_RELEASE}} (.zip)
     </a>
   </div>
 
@@ -2493,12 +2514,12 @@ def download_page(request: Request):
       <div class="setup-step-card">
         <span class="step-num">2</span>
         <div class="step-heading">Launch Sovereign Wallet</div>
-        <div class="step-desc">The installer sets up your <strong>Desktop/WINEX</strong> folder. Open <strong>WINEX_Wallet</strong> to initialize keys and silent background node.</div>
+        <div class="step-desc">The installer places the apps in <code>~/winex/bin</code> and adds the <code>winex-wallet</code>, <code>winex-node</code> and <code>winex-miner</code> commands. Run <code>winex-wallet</code> to initialize keys and the background node. Re-run the install command to update; keys in <code>~/.winex</code> are kept.</div>
       </div>
       <div class="setup-step-card">
         <span class="step-num">3</span>
         <div class="step-heading">Start Parallel Mining</div>
-        <div class="step-desc">Open <strong>WINEX_Miner</strong> on Desktop, enter your payout address and start parallel CPU/GPU mining.</div>
+        <div class="step-desc">Run <code>winex-miner</code> in Terminal, enter your payout address and start parallel CPU/GPU mining.</div>
       </div>
     </div>
   </div>
@@ -2530,7 +2551,7 @@ function copyCli(id, btn) {
 }
 </script>
 """
-    return HTMLResponse(render_layout("Download WINEX Core", "download", pro_content))
+    return HTMLResponse(render_layout("Download WINEX Core", "download", pro_content.replace("{{WINEX_RELEASE}}", latest_release_tag())))
 
 
 # ==================== 3. ARCHITECTURE PAGE (/architecture) ====================
