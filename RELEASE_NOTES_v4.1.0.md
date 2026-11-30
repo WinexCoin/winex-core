@@ -16,6 +16,9 @@ This is a **mandatory consensus upgrade**. Nodes, pools and miners that do not u
 | Timestamp rules | ≥ parent − 60 s, ≤ now + 24 h | **> median of last 11 blocks, ≤ now + 120 s** |
 | Max supply | 12,100,000 WNX | 12,100,000 WNX (unchanged) |
 
+### Phase 1 (blocks #1,125 – #1,199): 15-minute LWMA
+The legacy rule only scales the target by the last 8 blocks' average, so with today's hashrate it settled near 5–6 minutes instead of 15. From block **#1,125** the same integer-only LWMA (30 blocks) holds a **900 s** average. Rewards stay at 40 WNX. The target starts easing after 30 minutes, doubles every 150 s, and reaches minimum difficulty at 45 minutes. The median-time-past and +120 s timestamp rules apply from #1,125. At **#1,200** the base target becomes exactly 10× easier and the 90 s phase continues seamlessly.
+
 ### Emission and supply
 Post-fork heights are mapped to a legacy-equivalent height `h_eq = 1200 + floor((h − 1200) / 10)`, and the reward is `4 WNX >> floor((h_eq − 1) / 125000)`. Halvings therefore happen at the same moments in time as under the original schedule. The first post-fork halving is at block **1,239,210**, then every 1,250,000 blocks. Total PoW emission stays at or below 10,000,000 WNX; with the 2,100,000 WNX Ecosystem & Liquidity Reserve the cap is 12,100,000 WNX.
 

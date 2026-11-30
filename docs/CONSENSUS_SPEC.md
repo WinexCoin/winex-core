@@ -45,6 +45,9 @@ For a block candidate to be accepted by consensus nodes, all of the following ru
    $$\text{PowHash} < \text{TargetDifficulty}$$
 6. **Reorganization Depth Guard:** Reorganizations deeper than `MAX_REORG_DEPTH = 10` are rejected unconditionally to prevent long-range 51% reorganization attacks.
 
+### Phase 1 (blocks #1,125 – #1,199): 15-minute LWMA
+The legacy rule only scales the target by the last 8 blocks' average, so with today's hashrate it settled near 5–6 minutes instead of 15. From block **#1,125** the same integer-only LWMA (30 blocks) holds a **900 s** average. Rewards stay at 40 WNX. The target starts easing after 30 minutes, doubles every 150 s, and reaches minimum difficulty at 45 minutes. The median-time-past and +120 s timestamp rules apply from #1,125. At **#1,200** the base target becomes exactly 10× easier and the 90 s phase continues seamlessly.
+
 ## 4. v4.1.0 Difficulty Adjustment (blocks $H \ge 1200$)
 
 All arithmetic is integer-only and identical in the Go node (`pkg/consensus/fork_v41.go`) and the Python gateway (`winex_core.py`). The target of a block depends only on chain data and the block's own timestamp, so every post-fork block is verified against its exact target during full replay.
