@@ -189,6 +189,12 @@ def get_status():
         "block_height": height,
         "mempool_tx_count": mempool_count,
         "block_reward": get_block_reward(height + 1),
+        "protocol_version": "4.1.0",
+        "fork_v41_height": FORK_V41_HEIGHT,
+        "blocks_to_fork": max(0, FORK_V41_HEIGHT - (height + 1)),
+        "fork_active": height + 1 >= FORK_V41_HEIGHT,
+        "target_block_time": current_block_time(),
+        "post_fork_block_reward": get_block_reward(FORK_V41_HEIGHT),
         "difficulty": MINING_DIFFICULTY,
         "peer_count": len(chain.get_peers())
     }
@@ -1739,7 +1745,7 @@ def index_page():
       </div>
       <div>
         <div class="inv-val">4.0000 WNX</div>
-        <div class="inv-lbl">Block Subsidy (90s blocks)</div>
+        <div class="inv-lbl">Block Subsidy (90s blocks from #1,200)</div>
       </div>
       <div>
         <div class="inv-val">1,250,000 Blocks</div>
@@ -1758,18 +1764,18 @@ def index_page():
 <section class="live-ledger-section" aria-label="Live Mainnet Consensus State">
   <div class="live-ledger-hdr">
     <h2 style="font-size:20px;">Live Mainnet Consensus State</h2>
-    <span class="term-status"><span class="term-dot"></span>NODE SYNCED &bull; 15m TARGET CADENCE</span>
+    <span class="term-status"><span class="term-dot"></span><span id="homeCadence">NODE SYNCED &bull; v4.1.0 &bull; 90s TARGET FROM #1,200</span></span>
   </div>
   <div class="ledger-strip" style="margin-bottom:0;">
     <div class="ledger-cell">
       <div class="ledger-label">Current Block Height</div>
       <div id="homeHeight" class="ledger-value">#...</div>
-      <div class="ledger-note">Double SHA-256 PoW</div>
+      <div id="homeHeightNote" class="ledger-note">v4.1.0 fork at #1,200</div>
     </div>
     <div class="ledger-cell">
       <div class="ledger-label">Active Block Subsidy</div>
-      <div id="homeReward" class="ledger-value" style="color:var(--accent-primary);">4.0000 WNX</div>
-      <div class="ledger-note">Halves every 1,250,000 blocks</div>
+      <div id="homeReward" class="ledger-value" style="color:var(--accent-primary);">... WNX</div>
+      <div id="homeRewardNote" class="ledger-note">4.0000 WNX per 90s block from #1,200</div>
     </div>
     <div class="ledger-cell">
       <div class="ledger-label">Remaining Mineable Pool</div>
@@ -1968,14 +1974,32 @@ if (canvas && viewport) {
 </script>
 
 <script>
+function winexForkLabels(s, cadenceId, heightNoteId, rewardNoteId) {
+  var F = s.fork_v41_height || 1200, left = s.blocks_to_fork, active = s.fork_active;
+  if (left == null && s.block_height != null) { left = Math.max(0, F - (s.block_height + 1)); active = left === 0; }
+  var Ft = '#' + F.toLocaleString();
+  function set(id, t) { var e = id && document.getElementById(id); if (e) e.innerText = t; }
+  if (active) {
+    set(cadenceId, 'NODE SYNCED \u2022 v4.1.0 \u2022 90s TARGET CADENCE');
+    set(heightNoteId, 'Mainnet v4.1.0 \u2022 90s blocks since ' + Ft);
+    set(rewardNoteId, 'Halves every 1,250,000 blocks');
+  } else {
+    set(cadenceId, 'NODE SYNCED \u2022 15m TARGET \u2022 90s FROM ' + Ft + ' (' + left + ' BLOCKS)');
+    set(heightNoteId, 'v4.1.0 fork in ' + left + ' blocks (' + Ft + ')');
+    set(rewardNoteId, '\u2192 4.0000 WNX per 90s block from ' + Ft + ' (same WNX per hour)');
+  }
+}
+</script>
+<script>
 async function refreshHomeLedger() {
   try {
     const sRes = await fetch('/api/status?t=' + Date.now(), { cache: 'no-store' });
     const s = await sRes.json();
     if (document.getElementById('homeHeight')) document.getElementById('homeHeight').innerText = '#' + (s.block_height != null ? s.block_height : 1);
-    if (document.getElementById('homeReward')) document.getElementById('homeReward').innerText = (s.block_reward != null ? s.block_reward.toFixed(4) : '4.0000') + ' WNX';
+    if (document.getElementById('homeReward')) document.getElementById('homeReward').innerText = (s.block_reward != null ? s.block_reward.toFixed(4) : '...') + ' WNX';
+    winexForkLabels(s, 'homeCadence', 'homeHeightNote', 'homeRewardNote');
     if (document.getElementById('homePool')) document.getElementById('homePool').innerText = (s.pool_remaining != null ? s.pool_remaining.toLocaleString() : '9,998,240') + ' WNX';
-    if (document.getElementById('homePoolSub')) document.getElementById('homePoolSub').innerText = 'Ready to be mined via PoW';
+    if (document.getElementById('homePoolSub')) document.getElementById('homePoolSub').innerText = s.mined_circulation != null ? ('Mined so far: ' + s.mined_circulation.toLocaleString() + ' WNX') : 'Ready to be mined via PoW';
     if (document.getElementById('homePeers')) document.getElementById('homePeers').innerText = (s.peer_count != null ? s.peer_count : 1) + ' Active';
   } catch (e) {}
 }
@@ -3398,12 +3422,12 @@ def telemetry_page():
   <div class="ledger-cell">
     <div class="ledger-label">Current Block Height</div>
     <div id="blockHeight" class="ledger-value">#...</div>
-    <div class="ledger-note">Target cadence: 90s</div>
+    <div id="blockCadence" class="ledger-note">Target cadence: 90s from #1,200</div>
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Active Block Subsidy</div>
     <div id="blockReward" class="ledger-value" style="color:var(--accent-primary);">... WNX</div>
-    <div class="ledger-note">Halves every 1,250,000 blocks</div>
+    <div id="blockRewardNote" class="ledger-note">4.0000 WNX per 90s block from #1,200</div>
   </div>
   <div class="ledger-cell">
     <div class="ledger-label">Remaining Mineable Pool</div>
@@ -3459,6 +3483,23 @@ def telemetry_page():
 </div>
 
 <script>
+function winexForkLabels(s, cadenceId, heightNoteId, rewardNoteId) {
+  var F = s.fork_v41_height || 1200, left = s.blocks_to_fork, active = s.fork_active;
+  if (left == null && s.block_height != null) { left = Math.max(0, F - (s.block_height + 1)); active = left === 0; }
+  var Ft = '#' + F.toLocaleString();
+  function set(id, t) { var e = id && document.getElementById(id); if (e) e.innerText = t; }
+  if (active) {
+    set(cadenceId, 'NODE SYNCED \u2022 v4.1.0 \u2022 90s TARGET CADENCE');
+    set(heightNoteId, 'Mainnet v4.1.0 \u2022 90s blocks since ' + Ft);
+    set(rewardNoteId, 'Halves every 1,250,000 blocks');
+  } else {
+    set(cadenceId, 'NODE SYNCED \u2022 15m TARGET \u2022 90s FROM ' + Ft + ' (' + left + ' BLOCKS)');
+    set(heightNoteId, 'v4.1.0 fork in ' + left + ' blocks (' + Ft + ')');
+    set(rewardNoteId, '\u2192 4.0000 WNX per 90s block from ' + Ft + ' (same WNX per hour)');
+  }
+}
+</script>
+<script>
 async function checkBalance() {
   const addr = document.getElementById('addressInput').value.trim();
   const resBox = document.getElementById('balanceDisplay');
@@ -3480,6 +3521,7 @@ async function pollTelemetry() {
     const d = await res.json();
     document.getElementById('blockHeight').innerText = '#' + d.block_height;
     document.getElementById('blockReward').innerText = d.block_reward.toFixed(4) + ' WNX';
+    winexForkLabels(d, null, 'blockCadence', 'blockRewardNote');
     document.getElementById('poolAvailable').innerText = (d.pool_remaining != null ? d.pool_remaining.toLocaleString() : '9,998,240') + ' WNX';
     if (document.getElementById('poolAvailableSub')) document.getElementById('poolAvailableSub').innerText = 'Mined: ' + (d.mined_circulation != null ? d.mined_circulation.toLocaleString() : '1,760') + ' WNX';
     document.getElementById('peerCount').innerText = d.peer_count + ' Nodes';
