@@ -934,6 +934,7 @@ func (n *NodeEngine) GetTransactionByID(txID string) (map[string]interface{}, bo
 			return map[string]interface{}{
 				"tx_id":         tx.TxID,
 				"sender":        tx.Sender,
+				"pub_key":       tx.PublicKey,
 				"recipient":     tx.Recipient,
 				"amount_sat":    tx.AmountSat,
 				"amount":        float64(tx.AmountSat) / float64(SatoshiPerCoin),
@@ -959,6 +960,7 @@ func (n *NodeEngine) GetTransactionByID(txID string) (map[string]interface{}, bo
 					"block_index":   b.Index,
 					"block_hash":    b.Hash,
 					"sender":        tx.Sender,
+					"pub_key":       tx.PublicKey,
 					"recipient":     tx.Recipient,
 					"amount_sat":    tx.AmountSat,
 					"amount":        float64(tx.AmountSat) / float64(SatoshiPerCoin),
@@ -992,6 +994,7 @@ func (n *NodeEngine) GetAddressTransactions(addr string, limit int) []map[string
 			res = append(res, map[string]interface{}{
 				"tx_id":         tx.TxID,
 				"sender":        tx.Sender,
+				"pub_key":       tx.PublicKey,
 				"recipient":     tx.Recipient,
 				"amount":        float64(tx.AmountSat) / float64(SatoshiPerCoin),
 				"amount_sat":    tx.AmountSat,
@@ -1018,6 +1021,7 @@ func (n *NodeEngine) GetAddressTransactions(addr string, limit int) []map[string
 					"block_index":   b.Index,
 					"block_hash":    b.Hash,
 					"sender":        tx.Sender,
+					"pub_key":       tx.PublicKey,
 					"recipient":     tx.Recipient,
 					"amount":        float64(tx.AmountSat) / float64(SatoshiPerCoin),
 					"amount_sat":    tx.AmountSat,
