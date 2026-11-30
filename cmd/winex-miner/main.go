@@ -530,7 +530,6 @@ func main() {
 
 	seedNodes := []string{
 		"https://winexcoin.com",
-		"http://127.0.0.1:8081",
 	}
 	if nodeFlag != "" {
 		if !IsSafeMinerEndpoint(nodeFlag) {
