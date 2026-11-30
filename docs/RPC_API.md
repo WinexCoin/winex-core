@@ -85,7 +85,7 @@ Returns the active mining template for miners to compute nonces:
   "merkle_root": "e3b0c442...",
   "difficulty": 6,
   "target": "000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-  "block_reward": 40.0,
+  "reward": 4.0,
   "pool_remaining": 9998200.0,
   "server_time": 1740000000.123
 }

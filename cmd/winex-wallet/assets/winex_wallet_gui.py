@@ -2861,7 +2861,7 @@ class WinexWalletApp(QMainWindow):
         self.net_node_lbl = self.add_stat_row("Local Sovereign Node RPC", "http://127.0.0.1:8081 (Always-On P2P Daemon)", cl)
         self.net_local_lbl = self.add_stat_row("Network Continuity Mode", "Immortal P2P Mesh (1+ Active Wallet / Miner)", cl)
         self.net_height_lbl = self.add_stat_row("Synchronized Block Height", "#0", cl)
-        self.net_reward_lbl = self.add_stat_row("Current Block Subsidy", "40.0000 WNX", cl)
+        self.net_reward_lbl = self.add_stat_row("Current Block Subsidy", "4.0000 WNX", cl)
         self.net_pool_lbl = self.add_stat_row("Unmined PoW Pool Remaining", "10,000,000.00 WNX", cl)
         self.net_peers_lbl = self.add_stat_row("Connected Mesh Peers", "1 Active Node", cl)
         self.net_tls_lbl = self.add_stat_row("Consensus & Signature", "Double SHA-256 / SECP256k1", cl)

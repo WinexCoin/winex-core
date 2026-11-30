@@ -22,12 +22,12 @@ const (
 	GenesisVaultAddr  = "WNX5B15097CB2203643C472AB992FA9FB1A"
 	GenesisSupplySat  = int64(2100000) * SatoshiPerCoin  // 2.1M WNX Premine (in satoshis)
 	InitialPoolSat    = int64(10000000) * SatoshiPerCoin // 10.0M WNX Mineable Pool (in satoshis)
-	InitialRewardSat  = int64(40) * SatoshiPerCoin       // 40.0 WNX Initial Reward (in satoshis)
-	HalvingInterval   = int64(125000)
+	InitialRewardSat  = int64(40) * SatoshiPerCoin       // Legacy (pre-fork) reward; v4.1.0 uses V41RewardSat (4 WNX)
+	HalvingInterval   = int64(125000) // in legacy-equivalent blocks (= 1,250,000 blocks of 90s after v4.1.0)
 	DefaultDifficulty = 6
 	GenesisHash       = "00003789c9e082b2310f3212f4af4aa6daded8d3e8861285ea6c74fd37cfd1a4"
 	MaxReorgDepth     = 10
-	TargetBlockTime   = 900 // 15 minutes (in seconds)
+	TargetBlockTime   = 900 // Legacy (pre-fork) target; v4.1.0 uses V41TargetBlockTime (90s)
 	MaxSupplySat      = GenesisSupplySat + InitialPoolSat // 12,100,000 WNX (in satoshis)
 )
 

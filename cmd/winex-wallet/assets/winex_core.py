@@ -25,10 +25,11 @@ MINING_DIFFICULTY = 6
 
 # ==================== BITCOIN 2100 IMMUTABLE CONSENSUS RULES ====================
 # Total unmined pool: 10,000,000 WNX.
-# 1 Block = Fixed ~15 minutes (900 seconds) independent of network hashrate.
+# Legacy rules (blocks < FORK_V41_HEIGHT): 900-second blocks, 40 WNX, 125,000-block halvings.
+# Mainnet v4.1.0 (blocks >= FORK_V41_HEIGHT): 90-second blocks, 4 WNX, 1,250,000-block halvings (see below).
 INITIAL_BLOCK_REWARD = 40.0
 HALVING_INTERVAL_BLOCKS = 125_000
-TARGET_BLOCK_TIME = 900.0   # Fixed 15 minutes (900 seconds) consensus target
+TARGET_BLOCK_TIME = 900.0   # Legacy (pre-fork) target block time in seconds
 # After 45 minutes without a block the target drops to the minimum-difficulty cap, and a node
 # started with WINEX_AUTO_BLOCK=1 mines a zero-reward block itself (real PoW, no coins created).
 AUTO_BLOCK_AFTER = 2700.0

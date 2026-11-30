@@ -2785,7 +2785,7 @@ def roadmap_page():
       <div class="mono" style="font-size:13px; color:var(--accent-primary); margin-top:6px;">Completed</div>
     </div>
     <div class="editorial-body">
-      <p><strong>Double SHA-256 Consensus Engine:</strong> Implemented deterministic Proof-of-Work block validation with 900-second target cadence and dynamic difficulty retargeting.</p>
+      <p><strong>Double SHA-256 Consensus Engine:</strong> Implemented deterministic Proof-of-Work block validation with dynamic difficulty retargeting (900-second cadence at launch; 90-second cadence with per-block LWMA and 180s&ndash;360s emergency difficulty decay since Mainnet v4.1.0, block #1,200).</p>
       <p><strong>SECP256k1 Non-Custodial Key Architecture:</strong> Deployed client-side elliptic curve keypair generation, BIP-39 seed derivation, and <code>WNX</code> checksum addressing.</p>
       <p><strong>Deterministic Emission Lock:</strong> Hardcoded the halving epochs (1,250,000 blocks of 90s since v4.1.0) with burned administrative privileges.</p>
     </div>

@@ -1,6 +1,7 @@
 # WINEX (WNX): A Peer-to-Peer Sovereign Electronic Cash System
 ## Layer-1 Proof-of-Work Protocol Specification & Economic Whitepaper
-**Document Version:** 2.0.0 (Institutional & Exchange Listing Edition)  
+**Document Version:** 2.1.0 (Mainnet v4.1.0 Edition)  
+**Protocol Version:** Mainnet v4.1.0 (hard fork at block #1,200)  
 **Publication Date:** October 2026 (Revised November 2026)  
 **Protocol Standard:** Native Layer-1 Proof-of-Work Blockchain  
 **Chain Identifier:** `WINEX-MAINNET-1`  
@@ -102,12 +103,15 @@ A candidate block is mathematically valid if and only if the numerical integer v
 $$\text{BigInt}(\text{Hash}) < \text{BigInt}(\text{Target})$$
 The baseline default network difficulty requires a hash prefix containing a minimum of 6 leading hexadecimal zeroes (`000000...`), representing an astronomical computational commitment of approximately $2^{24}$ hashes per candidate block under baseline difficulty.
 
-### 3.3 Monotonic Timestamp Validation Rules
+### 3.3 Timestamp Validation Rules
 To prevent malicious miners from gaming difficulty retargeting windows via time-warp attacks, the consensus engine enforces strict timestamp bounds:
 1. **Parent-Child Monotonicity:** A new block's timestamp must not be older than its parent block's timestamp minus a 60-second drift tolerance:
    $$T_{\text{block}} \ge T_{\text{prev}} - 60.0$$
 2. **Future Drift Ceiling:** A block's timestamp must not exceed the validating node's local system clock by more than two hours (7,200 seconds):
    $$T_{\text{block}} \le T_{\text{local}} + 7200.0$$
+3. **Mainnet v4.1.0 (blocks #1,200 and later):** the timestamp must be greater than the median of the previous 11 block timestamps (median-time-past) and at most 120 seconds ahead of the validating node's clock:
+   $$\text{MTP}_{11} < T_{\text{block}} \le T_{\text{local}} + 120.0$$
+   These bounds stop miners from faking elapsed time to trigger the emergency difficulty decay (section 4.4).
 
 ---
 
@@ -115,7 +119,7 @@ To prevent malicious miners from gaming difficulty retargeting windows via time-
 
 Since the **v4.1.0 hard fork (block #1,200)** WINEX targets a block cadence of **90 seconds**. Blocks #1–#1,199 were produced under the original **900-second** rules described in sections 4.1–4.2, which remain in force for validating that history. Section 4.4 specifies the current algorithm.
 
-### 4.1 Retargeting Mechanism & Sliding Window
+### 4.1 Legacy Retargeting Mechanism (blocks #1–#1,199)
 Rather than Bitcoin's fixed 2,016-block step retargeting (which is susceptible to chain halts if significant hashrate suddenly leaves), WINEX employs continuous sliding-window velocity tracking.
 
 The consensus engine evaluates the actual observed time elapsed across recent block intervals:
@@ -123,7 +127,7 @@ $$\Delta t_i = T_i - T_{i-1}$$
 $$\overline{\Delta t} = \frac{1}{N} \sum_{i=1}^N \Delta t_i$$
 $$\text{Velocity Ratio} = \text{clamp}\left(\frac{\overline{\Delta t}}{900.0}, 0.01, 100.0\right)$$
 
-### 4.2 Real-Time Emergency Difficulty Adjustment (EDA)
+### 4.2 Legacy Emergency Difficulty Adjustment (blocks #1–#1,199)
 In young Proof-of-Work networks, sudden hashrate migration (for example, when large GPU miners disconnect or switch pools) can cause severe block discovery delays. WINEX incorporates an on-chain Emergency Difficulty Adjustment algorithm:
 
 If the real-time elapsed duration since the previous block ($t_{\text{now}} - T_{\text{last}}$) exceeds the 900-second target, the retargeting engine applies an emergency dampening factor:
@@ -292,7 +296,8 @@ Exchanges interface with the WINEX daemon over HTTP JSON-RPC 2.0 on port `8081` 
 
 ### 7.2 Mining Pool Architecture & Stratum Compatibility
 For solo and cooperative mining pools, the WINEX engine provides:
-* `getmininginfo`: Returns current network height, difficulty, target prefix, multiplier, block reward, and pool remaining.
+* `getmininginfo`: Returns current network height, difficulty, target prefix, multiplier, block reward (4.0 WNX since v4.1.0), and pool remaining.
+* **Live target refresh (v4.1.0):** templates are recomputed with the current time, and the Stratum servers push a new job as soon as the target becomes at least twice as easy (every 30 s after 180 s without a block, and at the 360 s floor).
 * `getblocktemplate`: Constructs block candidate headers for miners to iterate nonces against.
 * `submitblock`: Submits a solved Proof-of-Work block candidate for instant consensus verification and broadcast.
 * **Stratum Mining Daemon:** An independent high-performance Python/Go stratum bridge (`winex_stratum.py`) accepts worker connections over TCP, distributes mining jobs, verifies shares, and assembles coinbase reward blocks.

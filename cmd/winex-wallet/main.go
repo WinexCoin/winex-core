@@ -2565,7 +2565,7 @@ Type 'help' for available commands.
       <div class="mono" style="line-height:2.2; font-size:13px; color:var(--text-secondary);">
         <div>&bull; Gateway Node: <span style="color:#fff;" id="netGateway">https://winexcoin.com (:8081)</span></div>
         <div>&bull; Synchronized Height: <span style="color:var(--accent-cyan);" id="netHeight">#38</span></div>
-        <div>&bull; Block Subsidy: <span style="color:var(--accent-green);" id="netReward">40.0000 WNX</span></div>
+        <div>&bull; Block Subsidy: <span style="color:var(--accent-green);" id="netReward">4.0000 WNX</span></div>
         <div>&bull; Unmined Pool Remaining: <span style="color:#fff;" id="netPool">10,000,000.00 WNX</span></div>
         <div>&bull; Network Continuity: <span style="color:var(--accent-green);">Immortal P2P Mesh (1+ Active Nodes)</span></div>
       </div>

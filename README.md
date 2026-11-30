@@ -16,7 +16,7 @@
 - **90-Second Blocks (v4.1.0):** From block **#1,200** the network targets a **90-second** block interval with a per-block LWMA difficulty adjustment and a 180s–360s emergency difficulty decay that guarantees the chain never stalls.
 - **Predictable Halving Protocol:** **4.0 WNX** per 90-second block (40.0 WNX per 900-second block before the fork — identical emission per hour), halving every **1,250,000 blocks** (~3.56 years).
 - **Sub-Satoshi Divisibility:** Minimal transfer granularity down to **0.00000001 WNX** (8 decimal places).
-- **Deterministic Salted PoW:** Double-pass SHA-256 with address-bound salting and dynamic Emergency Difficulty Adjustment (EDA).
+- **Deterministic Salted PoW:** Double-pass SHA-256 with address-bound salting and per-block LWMA difficulty adjustment with a 180s–360s Emergency Difficulty Decay (Mainnet v4.1.0).
 - **Sovereign Non-Custodial Architecture:** BIP-39 deterministic seed phrase derivation, cold AES-256-GCM vault encryption, and zero third-party dependencies.
 - **Kernel-Level Memory Hardening:** Proactive RAM zeroization (`purgeSensitiveMemoryLocked`) upon lock and `PR_SET_DUMPABLE=0` anti-ptrace core dump immunity.
 - **P2P Mesh Traversal:** Automatic UPnP router mapping and LAN multicast discovery (`239.255.255.250:1900`) for seamless peer connectivity across NAT/firewalls.
@@ -37,7 +37,7 @@ flowchart TD
     subgraph NodeEngine["WINEX Core Node (Daemon)"]
         RPC[JSON-RPC 2.0 & REST Engine<br/>/rpc /api/v1/blocks /api/v1/tx]
         MP[Mempool Engine<br/>Non-Reentrant UTXO & Anti-Replay]
-        VM[Consensus & Block Validator<br/>Merkle Root + Timestamp + EDA]
+        VM[Consensus & Block Validator<br/>Merkle Root + Timestamp + LWMA DAA]
         P2P[P2P Mesh Network<br/>UPnP NAT + Multicast Discovery]
         DB[(State Ledger & Chain Store<br/>Immutable Block DB)]
     end
