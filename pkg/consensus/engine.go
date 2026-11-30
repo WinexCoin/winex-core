@@ -174,6 +174,62 @@ type NodeEngine struct {
 	syncClient     *http.Client
 	v41mu          sync.Mutex
 	v41Cache       map[int64]v41CacheEntry
+	tmplMu         sync.Mutex
+	recentTmpl     map[string][]string // "<height>:<merkle>" -> tx ids of a template served at that height
+}
+
+// rememberTemplate records the transaction set of a served template so a block mined on it can still be
+// verified after the mempool has changed.
+func (n *NodeEngine) rememberTemplate(index int64, merkle string, txs []Transaction) {
+	ids := make([]string, len(txs))
+	for i, t := range txs {
+		ids[i] = t.TxID
+	}
+	n.tmplMu.Lock()
+	defer n.tmplMu.Unlock()
+	if n.recentTmpl == nil {
+		n.recentTmpl = map[string][]string{}
+	}
+	prefix := fmt.Sprintf("%d:", index)
+	for k := range n.recentTmpl {
+		if !strings.HasPrefix(k, prefix) || len(n.recentTmpl) > 128 {
+			delete(n.recentTmpl, k)
+		}
+	}
+	n.recentTmpl[prefix+merkle] = ids
+}
+
+// templateTxsForHashLocked finds a served template at this height whose merkle yields submittedHash and
+// whose transactions are all still in the mempool. Caller holds n.mu.
+func (n *NodeEngine) templateTxsForHashLocked(index int64, prevHash, minerAddr string, ts float64, nonce int64, submittedHash string) []Transaction {
+	n.tmplMu.Lock()
+	cands := map[string][]string{}
+	prefix := fmt.Sprintf("%d:", index)
+	for k, v := range n.recentTmpl {
+		if strings.HasPrefix(k, prefix) {
+			cands[strings.TrimPrefix(k, prefix)] = v
+		}
+	}
+	n.tmplMu.Unlock()
+	pool := make(map[string]Transaction, len(n.state.Mempool))
+	for _, t := range n.state.Mempool {
+		pool[t.TxID] = t
+	}
+	for merkle, ids := range cands {
+		if ComputePowHash(index, prevHash, merkle, minerAddr, ts, nonce) != submittedHash {
+			continue
+		}
+		out := make([]Transaction, 0, len(ids))
+		for _, id := range ids {
+			t, ok := pool[id]
+			if !ok {
+				return nil
+			}
+			out = append(out, t)
+		}
+		return out
+	}
+	return nil
 }
 
 // v41Target returns the exact post-fork target of block h stamped blockTs on the given chain.
@@ -589,6 +645,7 @@ func (n *NodeEngine) GetMiningTemplate() map[string]interface{} {
 
 	selected := n.blockTxsLocked()
 	merkle := BlockMerkleRoot(idx, selected)
+	n.rememberTemplate(idx, merkle, selected)
 	targetHex, mult := n.currentTargetLocked()
 	if n.targetHex != "" {
 		targetHex = n.targetHex
@@ -703,6 +760,13 @@ func (n *NodeEngine) SubmitBlock(minerAddr string, index, nonce int64, ts float6
 
 	selected := n.blockTxsLocked()
 	merkle := BlockMerkleRoot(index, selected)
+	if prev != nil && ComputePowHash(index, prev.Hash, merkle, minerAddr, ts, nonce) != submittedHash {
+		// Mined on an earlier template of this height (the mempool changed meanwhile).
+		if alt := n.templateTxsForHashLocked(index, prev.Hash, minerAddr, ts, nonce, submittedHash); alt != nil {
+			selected = alt
+			merkle = BlockMerkleRoot(index, selected)
+		}
+	}
 	rewardSat := GetBlockRewardSat(index)
 	if rewardSat > n.state.PoolRemainingSat {
 		rewardSat = n.state.PoolRemainingSat

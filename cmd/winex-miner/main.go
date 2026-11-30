@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/big"
 	"bufio"
 	"bytes"
 	"context"
@@ -590,6 +591,15 @@ func main() {
 
 					fmt.Printf(" \033[38;2;56;189;248m[BLOCK-TEMPLATE]\033[0m Height #%d | PrevHash: %s... | Target: %s... (via %s)\n",
 						tmpl.BlockIndex, tmpl.PrevHash[:16], tmpl.Target[:16], activeNode)
+				} else if tmpl.MerkleRoot != currentTmpl.MerkleRoot || targetEasedTwice(currentTmpl.Target, tmpl.Target) {
+					// Same height, but new transactions arrived or the network eased the target (emergency
+					// difficulty decay). Switch the workers to the fresh job immediately.
+					eased := targetEasedTwice(currentTmpl.Target, tmpl.Target)
+					currentTmpl = tmpl
+					if eased {
+						fmt.Printf(" \033[38;2;56;189;248m[TARGET-EASED]\033[0m Height #%d | New target: %s... (via %s)\n",
+							tmpl.BlockIndex, tmpl.Target[:16], activeNode)
+					}
 				}
 				tmplMu.Unlock()
 			}
@@ -834,4 +844,14 @@ func main() {
 		fmt.Printf("\r \033[38;2;99;102;241m[VALIDATING]\033[0m Height: #%d | Speed: \033[1;37m%s\033[0m | Hashes: %d | Blocks Won: \033[1;32m%d\033[0m | Block Time: \033[38;2;56;189;248m%s\033[0m | Total Uptime: %s    ",
 			bIdx, hRateStr, currHashes, currSolved, blockElapsed, elapsed)
 	}
+}
+
+// targetEasedTwice reports whether newHex is at least twice as easy (numerically larger) as oldHex.
+func targetEasedTwice(oldHex, newHex string) bool {
+	o, ok1 := new(big.Int).SetString(oldHex, 16)
+	n, ok2 := new(big.Int).SetString(newHex, 16)
+	if !ok1 || !ok2 || o.Sign() <= 0 {
+		return false
+	}
+	return n.Cmp(new(big.Int).Lsh(o, 1)) >= 0
 }
