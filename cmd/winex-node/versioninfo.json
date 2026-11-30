@@ -1,14 +1,14 @@
 {
 	"FixedFileInfo": {
 		"FileVersion": {
-			"Major": 3,
-			"Minor": 6,
+			"Major": 4,
+			"Minor": 1,
 			"Patch": 0,
 			"Build": 0
 		},
 		"ProductVersion": {
-			"Major": 3,
-			"Minor": 6,
+			"Major": 4,
+			"Minor": 1,
 			"Patch": 0,
 			"Build": 0
 		},
@@ -22,12 +22,12 @@
 		"Comments": "WINEX Sovereign Full Node Network Engine",
 		"CompanyName": "WINEX Foundation",
 		"FileDescription": "WINEX Sovereign Full Node Engine",
-		"FileVersion": "3.6.0.0",
+		"FileVersion": "4.1.0.0",
 		"InternalName": "WINEX_Node",
 		"LegalCopyright": "Copyright © 2026 WINEX Foundation. All rights reserved.",
 		"OriginalFilename": "WINEX_Node.exe",
 		"ProductName": "WINEX Core Platform",
-		"ProductVersion": "3.6.0.0"
+		"ProductVersion": "4.1.0.0"
 	},
 	"VarFileInfo": {
 		"Translation": {
