@@ -95,7 +95,7 @@ func CurrentTarget(poolRemainingSat int64, recent []Block, now float64) (string,
 		}
 		avg = sum / float64(len(deltas))
 	}
-	ratio := math.Max(0.01, math.Min(100.0, avg/target))
+	ratio := math.Max(1e-18, math.Min(100.0, avg/target))
 	if elapsed > target {
 		extra := (elapsed - target) / target
 		eda := math.Min(100.0, 1.0+float64(extra*3.0))
