@@ -1437,6 +1437,17 @@ class NetworkPollerWorker(QThread):
         result = {}
         balances_map = {}
 
+        # Read balances from the most up-to-date node: a local node that is still syncing (or empty)
+        # must never be preferred over a node that has the full chain.
+        heights = {}
+        for node in self.candidate_nodes:
+            try:
+                r = requests.get(f"{node.rstrip('/')}/api/status", timeout=2.0)
+                heights[node] = int(r.json().get("block_height", 0)) if r.status_code == 200 else -1
+            except Exception:
+                heights[node] = -1
+        self.candidate_nodes.sort(key=lambda n: -heights.get(n, -1))
+
         # 1. Poll Balances for all derived HD addresses
         for addr in self.addresses_list:
             if not addr:
@@ -1707,8 +1718,8 @@ class WinexWalletApp(QMainWindow):
                     self.config.update(json.load(f))
             except Exception:
                 pass
-        if self.config.get("node_url") in ("https://winexcoin.com", "http://winexcoin.com", ""):
-            self.config["node_url"] = "http://127.0.0.1:8081"
+        if self.config.get("node_url") in ("", None):
+            self.config["node_url"] = DEFAULT_NODE
             self.save_config()
 
     def save_config(self):

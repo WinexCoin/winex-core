@@ -25,6 +25,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -89,7 +90,44 @@ func getConsensusNodes(preferred string) []string {
 			nodes = append(nodes, d)
 		}
 	}
-	return nodes
+	return sortNodesByHeight(nodes)
+}
+
+// sortNodesByHeight puts the node with the longest chain first, so a local node that is still
+// syncing is never used for balances while a fully synced node is reachable.
+func sortNodesByHeight(nodes []string) []string {
+	type nh struct {
+		url    string
+		height int64
+	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	ranked := make([]nh, len(nodes))
+	var wg sync.WaitGroup
+	for i, n := range nodes {
+		ranked[i] = nh{url: n, height: -1}
+		wg.Add(1)
+		go func(i int, n string) {
+			defer wg.Done()
+			resp, err := client.Get(n + "/api/status")
+			if err != nil {
+				return
+			}
+			defer resp.Body.Close()
+			var st struct {
+				BlockHeight int64 `json:"block_height"`
+			}
+			if resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&st) == nil {
+				ranked[i].height = st.BlockHeight
+			}
+		}(i, n)
+	}
+	wg.Wait()
+	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].height > ranked[j].height })
+	out := make([]string, len(ranked))
+	for i, r := range ranked {
+		out[i] = r.url
+	}
+	return out
 }
 
 

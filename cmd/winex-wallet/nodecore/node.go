@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"winex-consensus"
@@ -31,7 +32,14 @@ func Run(host string, port int) {
 	TryAutoUPnP(port)
 	StartLANAutoDiscovery(engine, port)
 
+	// Keep the embedded node in sync with the reference network (full replay-verified sync).
+	engine.StartSyncLoop([]string{"https://winexcoin.com"}, 20*time.Second, func(string, ...interface{}) {}, make(chan struct{}))
+
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/balance/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = consensus.WriteJSON(w, engine.GetBalance(strings.TrimPrefix(r.URL.Path, "/api/balance/")), 200)
+	})
 	mux.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = consensus.WriteJSON(w, engine.GetStatus(), 200)
