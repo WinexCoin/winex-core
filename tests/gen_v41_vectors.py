@@ -29,6 +29,7 @@ class Lcg:
 
 
 def simulate_chain(seed, n_blocks, solve_fn):
+    # 90s phase only (as if the 900s phase were not scheduled).
     """Post-fork chain starting at the fork height. Returns (parent_ts, [block ts], [base], [required])."""
     rng = Lcg(seed)
     F = wc.FORK_V41_HEIGHT
@@ -48,6 +49,25 @@ def simulate_chain(seed, n_blocks, solve_fn):
         "bases": [wc.fmt_target(b) for b in bases],
         "required": [wc.fmt_target(r) for r in required],
     }
+
+
+def simulate_two_phase(seed, n_after_fork):
+    """Chain from the 900s-phase start (DAA900_HEIGHT) through the 90s fork, using the node's rules."""
+    rng = Lcg(seed)
+    D, F = wc.DAA900_HEIGHT, wc.FORK_V41_HEIGHT
+    ts = {D - 1: 1796100000.0 + rng.next(10_000) / 10_000.0}
+    bases, required = {}, {}
+    for j in range(D, F + n_after_fork):
+        bases[j] = wc.daa_base_at(j, lambda i: ts[i], lambda i: bases[i])
+        t = 900 if j < F else 90
+        st = [t // 3, t // 2, t, t * 2, t * 3, t * 4][rng.next(6)] + rng.next(1000) / 1000.0
+        ts[j] = ts[j - 1] + st
+        required[j] = wc.daa_required_at(j, bases[j], ts[j], ts[j - 1])
+    hs = sorted(bases)
+    return {"daa900_height": D, "fork_height": F,
+            "timestamps": [ts[D - 1]] + [ts[j] for j in hs],
+            "bases": [wc.fmt_target(bases[j]) for j in hs],
+            "required": [wc.fmt_target(required[j]) for j in hs]}
 
 
 def build():
@@ -95,12 +115,14 @@ def build():
                        "recent_ts": recent, "now": now, "target": hx})
 
     return {
+        "two_phase": simulate_two_phase(7, 40),
         "constants": {
             "fork_height": F, "target_block_time": wc.V41_TARGET_BLOCK_TIME, "reward_sat": wc.V41_REWARD_SAT,
             "lwma_window": wc.V41_LWMA_WINDOW, "decay_start": wc.V41_DECAY_START, "decay_step": wc.V41_DECAY_STEP,
             "floor_after": wc.V41_FLOOR_AFTER, "max_future_drift": wc.V41_MAX_FUTURE_DRIFT,
             "mtp_window": wc.V41_MTP_WINDOW, "initial_target": wc.fmt_target(wc.V41_INITIAL_TARGET_INT),
             "min_target": wc.MIN_DIFFICULTY_TARGET,
+            "daa900_height": wc.DAA900_HEIGHT, "daa900_initial_target": wc.DAA900_INITIAL_TARGET_HEX,
         },
         "rewards": rewards,
         "decay": decay,

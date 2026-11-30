@@ -27,7 +27,16 @@ type v41Vectors struct {
 		MTPWindow       int    `json:"mtp_window"`
 		InitialTarget   string `json:"initial_target"`
 		MinTarget       string `json:"min_target"`
+		DAA900Height    int64  `json:"daa900_height"`
+		DAA900Initial   string `json:"daa900_initial_target"`
 	} `json:"constants"`
+	TwoPhase struct {
+		DAA900Height int64     `json:"daa900_height"`
+		ForkHeight   int64     `json:"fork_height"`
+		Timestamps   []float64 `json:"timestamps"`
+		Bases        []string  `json:"bases"`
+		Required     []string  `json:"required"`
+	} `json:"two_phase"`
 	Rewards []struct {
 		Height    int64 `json:"height"`
 		RewardSat int64 `json:"reward_sat"`
@@ -114,8 +123,10 @@ func TestV41DecayParity(t *testing.T) {
 // Chains are replayed through the engine's cached incremental path (v41ExpectedTarget), not just the pure LWMA.
 func TestV41ChainParity(t *testing.T) {
 	for name, c := range loadV41Vectors(t).Chains {
-		old := ForkV41Height
+		old, oldD := ForkV41Height, DAA900Height
 		ForkV41Height = c.ForkHeight
+		DAA900Height = c.ForkHeight // these vectors exercise the 90s phase alone
+		defer func() { ForkV41Height, DAA900Height = old, oldD }()
 		blocks := make([]Block, c.ForkHeight-1)
 		for i := range blocks {
 			blocks[i] = Block{Index: int64(i), Hash: fmt.Sprintf("h%d", i)}
@@ -138,7 +149,38 @@ func TestV41ChainParity(t *testing.T) {
 		if got := fmtTarget(v41BaseTarget(blocks, tip, map[int64]v41CacheEntry{})); got != c.Bases[len(c.Bases)-1] {
 			t.Fatalf("%s cold-cache tip base mismatch", name)
 		}
-		ForkV41Height = old
+		ForkV41Height, DAA900Height = old, oldD
+	}
+}
+
+// 900s LWMA phase from DAA900Height, then the 10x-easier switch to the 90s phase at the fork.
+func TestTwoPhaseDAAParity(t *testing.T) {
+	v := loadV41Vectors(t)
+	c := v.TwoPhase
+	if c.DAA900Height != DAA900Height || c.ForkHeight != ForkV41Height || v.Constants.DAA900Initial != DAA900InitialTargetHex {
+		t.Fatal("phase heights/initial target differ between Go and Python")
+	}
+	blocks := make([]Block, c.DAA900Height-1)
+	for i := range blocks {
+		blocks[i] = Block{Index: int64(i), Hash: fmt.Sprintf("h%d", i)}
+	}
+	for i, ts := range c.Timestamps {
+		blocks = append(blocks, Block{Index: c.DAA900Height - 1 + int64(i), Hash: fmt.Sprintf("tp-%d", i), Timestamp: ts})
+	}
+	cache := map[int64]v41CacheEntry{}
+	for j := range c.Bases {
+		h := c.DAA900Height + int64(j)
+		if got := fmtTarget(v41BaseTarget(blocks, h, cache)); got != c.Bases[j] {
+			t.Fatalf("block %d base: go %s, python %s", h, got, c.Bases[j])
+		}
+		if got := fmtTarget(v41ExpectedTarget(blocks, h, blocks[h].Timestamp, cache)); got != c.Required[j] {
+			t.Fatalf("block %d required: go %s, python %s", h, got, c.Required[j])
+		}
+	}
+	fb := hexInt(t, c.Bases[c.ForkHeight-c.DAA900Height])
+	pb := hexInt(t, c.Bases[c.ForkHeight-c.DAA900Height-1])
+	if fb.Cmp(new(big.Int).Mul(pb, big.NewInt(10))) != 0 {
+		t.Fatal("target must become exactly 10x easier at the 90s fork")
 	}
 }
 

@@ -50,6 +50,15 @@ V41_DECAY_STEP = 30                 # target doubles every 30s after V41_DECAY_S
 V41_FLOOR_AFTER = 360               # seconds since parent: minimum difficulty
 V41_MAX_FUTURE_DRIFT = 120          # seconds
 V41_MTP_WINDOW = 11                 # blocks for median-time-past
+# v4.1.0 phase 1: per-block LWMA retarget at the existing 900s target (40 WNX) from this height until
+# FORK_V41_HEIGHT. The legacy 8-block ratio rule cannot hold 15 minutes once hashrate grows.
+# Must equal consensus.DAA900Height in pkg/consensus/fork_v41.go.
+DAA900_HEIGHT = 1125
+DAA900_TARGET_BLOCK_TIME = 900      # seconds
+DAA900_DECAY_START = 1800           # 30 min since parent: target starts easing
+DAA900_DECAY_STEP = 150             # target doubles every 150 s after that
+DAA900_FLOOR_AFTER = 2700           # 45 min since parent: minimum difficulty (same as the legacy rule)
+DAA900_INITIAL_TARGET_HEX = "00000000000c3b81dec928b8e666666666666666666666666666666666666666"
 SATOSHI_PER_COIN = 100_000_000
 LEGACY_INITIAL_REWARD_SAT = 40 * SATOSHI_PER_COIN
 
@@ -93,6 +102,7 @@ def calculate_dynamic_target(pool_remaining: float) -> Tuple[str, float]:
 
 MIN_DIFFICULTY_TARGET_INT = int(MIN_DIFFICULTY_TARGET, 16)
 V41_INITIAL_TARGET_INT = BASE_TARGET_INT // 30   # legacy base // 300, ten times easier for 90s blocks
+DAA900_INITIAL_TARGET_INT = int(DAA900_INITIAL_TARGET_HEX, 16)
 
 
 def legacy_current_target(pool_remaining: float, recent_ts: List[float], now: float) -> Tuple[str, float]:
@@ -120,35 +130,76 @@ def legacy_current_target(pool_remaining: float, recent_ts: List[float], now: fl
     return hex(adjusted_int)[2:].zfill(64), round(base_mult / max(0.001, ratio), 2)
 
 
-def v41_next_base_target(window_ts: List[float], window_bases: List[int]) -> int:
-    """LWMA base target for the next post-fork block (integer-only, Go parity).
+def daa_next_base(window_ts: List[float], window_bases: List[int], target_time: int, initial: int) -> int:
+    """LWMA base target (integer-only, Go parity).
 
     window_ts:    timestamps of blocks h-k-1 .. h-1 (k+1 values, oldest first)
-    window_bases: base targets of blocks h-k .. h-1 (k values, oldest first); k == 0 at the fork height.
+    window_bases: base targets of blocks h-k .. h-1 (k values, oldest first); k == 0 -> initial.
     """
     k = len(window_bases)
     if k == 0:
-        return V41_INITIAL_TARGET_INT
+        return initial
     assert len(window_ts) == k + 1
     weighted = 0
     for i in range(1, k + 1):
         st = math.floor(window_ts[i]) - math.floor(window_ts[i - 1])
-        st = max(1, min(6 * V41_TARGET_BLOCK_TIME, st))
+        st = max(1, min(6 * target_time, st))
         weighted += i * st
     total = sum(window_bases)
-    nxt = (total * weighted * 2) // (k * k * (k + 1) * V41_TARGET_BLOCK_TIME)
+    nxt = (total * weighted * 2) // (k * k * (k + 1) * target_time)
     return max(1, min(MIN_DIFFICULTY_TARGET_INT, nxt))
 
 
-def v41_required_target(base: int, block_ts: float, parent_ts: float) -> int:
-    """Emergency decay: after 180s the target doubles every 30s; at >=360s it is the minimum-difficulty cap."""
+def daa_required(base: int, block_ts: float, parent_ts: float, decay_start: int, decay_step: int, floor_after: int) -> int:
+    """Emergency decay: after decay_start the target doubles every decay_step; at >= floor_after it is the cap."""
     dt = math.floor(block_ts) - math.floor(parent_ts)
-    if dt >= V41_FLOOR_AFTER:
+    if dt >= floor_after:
         return MIN_DIFFICULTY_TARGET_INT
-    if dt > V41_DECAY_START:
-        shift = (dt - V41_DECAY_START + V41_DECAY_STEP - 1) // V41_DECAY_STEP
+    if dt > decay_start:
+        shift = (dt - decay_start + decay_step - 1) // decay_step
         return min(MIN_DIFFICULTY_TARGET_INT, base << shift)
     return base
+
+
+def daa_start_height() -> int:
+    """First height checked by the per-block LWMA (phase 1 if scheduled before the 90s fork)."""
+    return DAA900_HEIGHT if DAA900_HEIGHT < FORK_V41_HEIGHT else FORK_V41_HEIGHT
+
+
+def daa_phase(h: int):
+    """(phase_start, target_time, decay_start, decay_step, floor_after) for height h >= daa_start_height()."""
+    if h >= FORK_V41_HEIGHT:
+        return FORK_V41_HEIGHT, V41_TARGET_BLOCK_TIME, V41_DECAY_START, V41_DECAY_STEP, V41_FLOOR_AFTER
+    return DAA900_HEIGHT, DAA900_TARGET_BLOCK_TIME, DAA900_DECAY_START, DAA900_DECAY_STEP, DAA900_FLOOR_AFTER
+
+
+def daa_base_at(j: int, ts_of, base_of) -> int:
+    """Base target of block j given accessors for earlier timestamps/base targets."""
+    s = daa_start_height()
+    if j == s:
+        return DAA900_INITIAL_TARGET_INT if DAA900_HEIGHT < FORK_V41_HEIGHT else V41_INITIAL_TARGET_INT
+    if j == FORK_V41_HEIGHT:
+        # 900s -> 90s: the same hashrate needs a target ten times easier.
+        return min(MIN_DIFFICULTY_TARGET_INT, base_of(j - 1) * V41_BLOCKS_PER_LEGACY_BLOCK)
+    ps, t, _, _, _ = daa_phase(j)
+    k = min(V41_LWMA_WINDOW, j - ps)
+    return daa_next_base([ts_of(i) for i in range(j - k - 1, j)], [base_of(i) for i in range(j - k, j)], t,
+                         V41_INITIAL_TARGET_INT)
+
+
+def daa_required_at(j: int, base: int, block_ts: float, parent_ts: float) -> int:
+    _, _, ds, step, floor = daa_phase(j)
+    return daa_required(base, block_ts, parent_ts, ds, step, floor)
+
+
+def v41_next_base_target(window_ts: List[float], window_bases: List[int]) -> int:
+    """90s-phase LWMA (kept for the shared test vectors)."""
+    return daa_next_base(window_ts, window_bases, V41_TARGET_BLOCK_TIME, V41_INITIAL_TARGET_INT)
+
+
+def v41_required_target(base: int, block_ts: float, parent_ts: float) -> int:
+    """90s-phase decay: after 180s the target doubles every 30s; at >=360s it is the minimum-difficulty cap."""
+    return daa_required(base, block_ts, parent_ts, V41_DECAY_START, V41_DECAY_STEP, V41_FLOOR_AFTER)
 
 
 def v41_median_time_past(ts: List[float]) -> float:
@@ -445,19 +496,20 @@ class WinexBlockchain:
 
     def expected_target(self, block_index: int, block_ts: float, pool_remaining: float) -> Tuple[str, float]:
         """Required PoW target for `block_index` stamped with `block_ts` (fork-aware)."""
-        if block_index < FORK_V41_HEIGHT:
+        if block_index < daa_start_height():
             rows = self.conn.execute(
                 "SELECT timestamp FROM blocks WHERE block_index < ? ORDER BY block_index DESC LIMIT 8",
                 (block_index,)).fetchall()
             return legacy_current_target(pool_remaining, [float(r[0]) for r in rows], time.time())
         base = self._v41_base_target(block_index)
         parent = self.conn.execute("SELECT timestamp FROM blocks WHERE block_index = ?", (block_index - 1,)).fetchone()
-        req = v41_required_target(base, block_ts, float(parent[0]))
-        return fmt_target(req), round(V41_INITIAL_TARGET_INT / req, 2)
+        req = daa_required_at(block_index, base, block_ts, float(parent[0]))
+        ref = V41_INITIAL_TARGET_INT if block_index >= FORK_V41_HEIGHT else DAA900_INITIAL_TARGET_INT
+        return fmt_target(req), round(ref / req, 2)
 
     def check_block_timestamp(self, block_index: int, block_ts: float) -> Optional[str]:
-        """Post-fork timestamp rules (median-time-past, max 120s future drift). Legacy blocks: None."""
-        if block_index < FORK_V41_HEIGHT:
+        """v4.1 timestamp rules (median-time-past, max 120s future drift). Legacy blocks: None."""
+        if block_index < daa_start_height():
             return None
         rows = self.conn.execute(
             "SELECT timestamp FROM blocks WHERE block_index < ? ORDER BY block_index DESC LIMIT ?",
@@ -465,9 +517,10 @@ class WinexBlockchain:
         return v41_check_timestamp(block_ts, [float(r[0]) for r in reversed(rows)], time.time())
 
     def _v41_base_target(self, h: int) -> int:
-        """LWMA base target of post-fork block h, computed incrementally and cached by parent hash."""
-        if h <= FORK_V41_HEIGHT:
-            return V41_INITIAL_TARGET_INT
+        """LWMA base target of block h (>= daa_start_height()), computed incrementally, cached by parent hash."""
+        S = daa_start_height()
+        if h <= S:
+            return daa_base_at(S, None, None)
         cache = self.__dict__.setdefault("_v41_cache", {})  # height -> (parent_hash, base)
         cur = self.conn.cursor()
 
@@ -477,7 +530,7 @@ class WinexBlockchain:
                 (lo, h)).fetchall()
             return {r[0]: (r[1], float(r[2])) for r in rows}
 
-        lo_fetch = max(FORK_V41_HEIGHT - 1, h - 64 - V41_LWMA_WINDOW - 1)
+        lo_fetch = max(S - 1, h - 64 - V41_LWMA_WINDOW - 1)
         info = fetch(lo_fetch)
 
         def valid(j):
@@ -487,16 +540,13 @@ class WinexBlockchain:
         if valid(h):
             return cache[h][1]
         start = h
-        while start > FORK_V41_HEIGHT and start - 1 - V41_LWMA_WINDOW - 1 >= lo_fetch and not valid(start - 1):
+        while start > S and start - 1 - V41_LWMA_WINDOW - 1 >= lo_fetch and not valid(start - 1):
             start -= 1
-        if start > FORK_V41_HEIGHT and not valid(start - 1):
-            info = fetch(FORK_V41_HEIGHT - 1)
-            start = FORK_V41_HEIGHT
+        if start > S and not valid(start - 1):
+            info = fetch(S - 1)
+            start = S
         for j in range(start, h + 1):
-            k = min(V41_LWMA_WINDOW, j - FORK_V41_HEIGHT)
-            ts = [info[i][1] for i in range(j - k - 1, j)]
-            bases = [cache[i][1] for i in range(j - k, j)]
-            cache[j] = (info[j - 1][0], v41_next_base_target(ts, bases))
+            cache[j] = (info[j - 1][0], daa_base_at(j, lambda i: info[i][1], lambda i: cache[i][1]))
         if len(cache) > 5000:
             for key in [key for key in cache if key < h - 1000]:
                 del cache[key]

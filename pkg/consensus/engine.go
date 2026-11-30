@@ -281,9 +281,13 @@ func (n *NodeEngine) getTargetHexLocked() string {
 // currentTargetLocked returns the live consensus target and its difficulty multiplier
 // (same retarget + emergency-adjustment rule as the reference Python node).
 func (n *NodeEngine) currentTargetLocked() (string, float64) {
-	if h := int64(len(n.state.Blocks)); h > 0 && h >= ForkV41Height {
+	if h := int64(len(n.state.Blocks)); h > 0 && h >= daaStartHeight() {
 		t := n.v41Target(n.state.Blocks, h, unixNow())
-		mult, _ := new(big.Float).Quo(new(big.Float).SetInt(V41InitialTargetInt), new(big.Float).SetInt(t)).Float64()
+		ref := V41InitialTargetInt
+		if h < ForkV41Height {
+			ref = daa900InitialTargetInt
+		}
+		mult, _ := new(big.Float).Quo(new(big.Float).SetInt(ref), new(big.Float).SetInt(t)).Float64()
 		return fmtTarget(t), math.Round(mult*100) / 100
 	}
 	var recent []Block
@@ -350,8 +354,8 @@ func (n *NodeEngine) ReplayAndVerifyLedger(blocks []Block) (map[string]int64, in
 		prev := &blocks[i-1]
 		curr := &blocks[i]
 		histTarget := TargetCapHex
-		if curr.Index >= ForkV41Height {
-			// Post-fork targets are pure functions of chain data: check every block exactly.
+		if curr.Index >= daaStartHeight() {
+			// v4.1 targets are pure functions of chain data: check every block exactly.
 			if err := v41CheckBlockTimestamp(blocks, curr.Index, curr.Timestamp, unixNow()); err != nil {
 				return nil, 0, nil, fmt.Errorf("block #%d validation failed: %w", curr.Index, err)
 			}
@@ -676,7 +680,7 @@ func (n *NodeEngine) GetMiningTemplate() map[string]interface{} {
 
 // ValidateBlock performs full independent consensus verification on a candidate block
 func (n *NodeEngine) ValidateBlock(prev *Block, blk *Block) error {
-	if blk.Index >= ForkV41Height && blk.Index == int64(len(n.state.Blocks)) {
+	if blk.Index >= daaStartHeight() && blk.Index == int64(len(n.state.Blocks)) {
 		if err := v41CheckBlockTimestamp(n.state.Blocks, blk.Index, blk.Timestamp, unixNow()); err != nil {
 			return err
 		}
