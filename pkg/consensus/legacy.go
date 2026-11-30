@@ -102,7 +102,7 @@ func CurrentTarget(poolRemainingSat int64, recent []Block, now float64) (string,
 		ratio = math.Min(100.0, ratio*eda)
 	}
 	capInt, _ := new(big.Int).SetString(TargetCapHex, 16)
-	adj := floatToBig(bigToFloat(baseInt) * ratio)
+	adj := floatToBig((bigToFloat(baseInt) / 300.0) * ratio)
 	if adj.Sign() < 1 {
 		adj = big.NewInt(1)
 	}
