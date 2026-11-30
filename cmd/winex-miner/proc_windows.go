@@ -40,6 +40,10 @@ func configureBackgroundProcess(cmd *exec.Cmd) {
 }
 
 func detectGPUHardware() (bool, string) {
+	// Prefer the real device name reported by the OpenCL driver on this machine.
+	if ok, name := IsNativeGPUAvailable(); ok && name != "" {
+		return true, name
+	}
 	nvcuda := syscall.NewLazyDLL("nvcuda.dll")
 	if nvcuda.Load() == nil {
 		return true, "NVIDIA CUDA Hardware Accelerator (nvcuda.dll)"

@@ -272,7 +272,7 @@ func IsNativeGPUAvailable() (bool, string) {
 		if strings.TrimSpace(name) != "" {
 			return true, name
 		}
-		return true, "NVIDIA CUDA Hardware Accelerator"
+		return true, "OpenCL GPU"
 	}
 	return false, ""
 }
