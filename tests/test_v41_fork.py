@@ -163,6 +163,40 @@ class TestV41Gateway(unittest.TestCase):
                 return
         self.fail("no floor-only hash found")
 
+    def test_block_mined_on_older_template_is_accepted(self):
+        """The mempool changes while miners hash an older template; that block must still be accepted."""
+        import hashlib
+        for _ in range(4):
+            self.clock.t = self.tip()[2] + 2700
+            self.mine(self.clock.t)
+        priv, pub, addr = wc.generate_keypair()
+        with self.chain.conn:
+            self.chain.conn.execute("INSERT OR REPLACE INTO balances VALUES (?, ?)", (addr, 100.0))
+
+        def send(amount):
+            ts = self.clock.t
+            sig = wc.sign_data(priv, f"{addr}:{'WNX' + 'A' * 32}:{amount:.8f}:{0.0:.8f}:{ts:.4f}")
+            ok, msg = self.chain.add_transaction_to_mempool(addr, "WNX" + "A" * 32, amount, 0.0, pub, sig, ts)
+            self.assertTrue(ok, msg)
+
+        self.clock.t = self.tip()[2] + 400          # post-fork floor target: cheap real PoW
+        send(1.0)
+        tmpl = self.chain.get_mining_template()      # miner takes this template (1 tx)
+        self.clock.t += 1
+        send(2.0)                                   # mempool changes afterwards (2 txs now)
+        ts = tmpl["server_time"]
+        target = tmpl["target"]
+        for nonce in range(1, 5_000_000):
+            h = wc.compute_pow_hash(tmpl["block_index"], tmpl["prev_hash"], tmpl["merkle_root"], self.miner, ts, nonce)
+            if h <= target:
+                break
+        ok, msg = self.chain.verify_and_submit_block(self.miner, tmpl["block_index"], nonce, ts, h)
+        self.assertTrue(ok, msg)
+        blk = self.chain.get_block_by_id(str(tmpl["block_index"]))
+        self.assertEqual(blk["merkle_root"] if "merkle_root" in blk else tmpl["merkle_root"], tmpl["merkle_root"])
+        self.assertEqual(len([t for t in blk["transactions"] if t["sender"] == addr]), 1)
+        self.assertEqual(self.chain.conn.execute("SELECT COUNT(*) FROM mempool").fetchone()[0], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

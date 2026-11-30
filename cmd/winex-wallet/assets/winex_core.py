@@ -503,6 +503,11 @@ class WinexBlockchain:
         return cache[h][1]
 
     def get_mining_template(self) -> Dict:
+        # Serialize with block submission: the shared SQLite connection is not safe for concurrent use.
+        with self.lock:
+            return self._get_mining_template_unlocked()
+
+    def _get_mining_template_unlocked(self) -> Dict:
         cur = self.conn.cursor()
         cur.execute("SELECT hash, block_index FROM blocks ORDER BY block_index DESC LIMIT 1")
         last = cur.fetchone()
@@ -514,6 +519,14 @@ class WinexBlockchain:
         tx_ids = [r["tx_id"] for r in rows]
         parts = [f"block_{new_index}_merkle"] + tx_ids
         merkle = hashlib.sha256(":".join(parts).encode("utf-8")).hexdigest()
+        # Remember the transaction set of every template served for this height, so a block mined on
+        # an older template (the mempool changed meanwhile) can still be verified against its own merkle.
+        recent = self.__dict__.setdefault("_recent_templates", {})
+        recent[(new_index, merkle)] = tx_ids
+        for key in [k for k in recent if k[0] < new_index]:
+            del recent[key]
+        while len(recent) > 128:
+            del recent[next(iter(recent))]
 
         pool_remaining = self.get_pool_remaining()
         server_time = time.time()
@@ -562,6 +575,22 @@ class WinexBlockchain:
 
             cur.execute("SELECT * FROM mempool ORDER BY fee DESC, timestamp ASC LIMIT 50")
             rows = cur.fetchall()
+
+            # Miners keep hashing a template until the next block appears while the mempool keeps changing.
+            # Accept the block for the current mempool OR for any template served at this height whose
+            # transactions are all still pending. The PoW hash itself is fully verified below.
+            def _merkle_for(ids):
+                return hashlib.sha256(":".join([f"block_{block_index}_merkle"] + list(ids)).encode("utf-8")).hexdigest()
+            if compute_pow_hash(block_index, prev_hash, _merkle_for(r["tx_id"] for r in rows),
+                                miner_address, timestamp, nonce) != reported_hash:
+                for (idx, _m), ids in reversed(list(self.__dict__.get("_recent_templates", {}).items())):
+                    if idx != block_index:
+                        continue
+                    if compute_pow_hash(block_index, prev_hash, _merkle_for(ids), miner_address, timestamp, nonce) == reported_hash:
+                        by_id = {r["tx_id"]: r for r in cur.execute("SELECT * FROM mempool").fetchall()}
+                        if all(i in by_id for i in ids):
+                            rows = [by_id[i] for i in ids]
+                        break
 
             pool_remaining = self.get_pool_remaining()
             block_reward = get_block_reward(block_index)
