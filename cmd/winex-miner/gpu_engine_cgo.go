@@ -8,6 +8,8 @@ package main
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
 #define CL_TARGET_OPENCL_VERSION 300
 #include "CL/cl.h"
 
@@ -166,7 +168,7 @@ static const char *cl_pow_kernel =
 "    }\n"
 "}\n";
 
-static int init_native_gpu() {
+static int init_native_gpu_impl() {
     if (g_gpu_initialized) return 0;
     cl_uint num_plat = 0;
     clGetPlatformIDs(0, NULL, &num_plat);
@@ -205,6 +207,21 @@ static int init_native_gpu() {
 
     g_gpu_initialized = 1;
     return 0;
+}
+
+// OpenCL ICD loaders probe every installed driver; Mesa prints noise such as
+// "pci id for fd N: 10de:2504, driver (null)" for GPUs it does not drive.
+// Silence stderr while the platforms are enumerated.
+static int init_native_gpu() {
+    fflush(stderr);
+    int saved = dup(2);
+    int devnull = open("/dev/null", O_WRONLY);
+    if (saved >= 0 && devnull >= 0) dup2(devnull, 2);
+    int rc = init_native_gpu_impl();
+    fflush(stderr);
+    if (saved >= 0) { dup2(saved, 2); close(saved); }
+    if (devnull >= 0) close(devnull);
+    return rc;
 }
 
 static int dispatch_native_gpu_batch(const char *prefix, const char *salt_hex, const char *target_hex, 
