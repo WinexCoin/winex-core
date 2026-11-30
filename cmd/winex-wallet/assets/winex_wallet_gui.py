@@ -1439,14 +1439,22 @@ class NetworkPollerWorker(QThread):
 
         # Read balances from the most up-to-date node: a local node that is still syncing (or empty)
         # must never be preferred over a node that has the full chain.
-        heights = {}
-        for node in self.candidate_nodes:
+        # Probe all candidate nodes in parallel (bounded time), drop unreachable ones for this round and
+        # use the longest chain first. Many gossiped peers sit behind NAT and would otherwise stall the
+        # poller for minutes, leaving stale balances on screen.
+        from concurrent.futures import ThreadPoolExecutor
+
+        def probe(node):
             try:
                 r = requests.get(f"{node.rstrip('/')}/api/status", timeout=2.0)
-                heights[node] = int(r.json().get("block_height", 0)) if r.status_code == 200 else -1
+                return int(r.json().get("block_height", 0)) if r.status_code == 200 else -1
             except Exception:
-                heights[node] = -1
-        self.candidate_nodes.sort(key=lambda n: -heights.get(n, -1))
+                return -1
+        nodes = list(dict.fromkeys(self.candidate_nodes))
+        with ThreadPoolExecutor(max_workers=min(16, max(1, len(nodes)))) as pool:
+            heights = dict(zip(nodes, pool.map(probe, nodes)))
+        reachable = [n for n in nodes if heights.get(n, -1) >= 0]
+        self.candidate_nodes = sorted(reachable or nodes, key=lambda n: -heights.get(n, -1))[:4]
 
         # 1. Poll Balances for all derived HD addresses
         for addr in self.addresses_list:
