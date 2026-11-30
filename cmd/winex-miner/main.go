@@ -361,7 +361,9 @@ func resolveWorkersAndEngine(deviceFlag string, intensityFlag int, cliWorkers in
 
 	hasGPU, gpuName := detectGPUHardware()
 	nativeGPU, nativeName := IsNativeGPUAvailable()
-	if nativeGPU && nativeName != "" {
+	if !nativeGPU {
+		hasGPU = false
+	} else if nativeName != "" {
 		hasGPU = true
 		gpuName = nativeName
 	}
