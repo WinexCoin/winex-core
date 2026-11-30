@@ -29,6 +29,10 @@ MINING_DIFFICULTY = 6
 INITIAL_BLOCK_REWARD = 40.0
 HALVING_INTERVAL_BLOCKS = 125_000
 TARGET_BLOCK_TIME = 900.0   # Fixed 15 minutes (900 seconds) consensus target
+# After 45 minutes without a block the target drops to the minimum-difficulty cap, and a node
+# started with WINEX_AUTO_BLOCK=1 mines a zero-reward block itself (real PoW, no coins created).
+AUTO_BLOCK_AFTER = 2700.0
+MIN_DIFFICULTY_TARGET = "0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 RETARGET_WINDOW = 20        # Retarget evaluation window
 MAX_REORG_DEPTH = 10        # Deep reorganization protection against 51% attacks
 
@@ -124,6 +128,8 @@ class WinexBlockchain:
         if self.get_height() == 0:
             self._create_genesis_block()
         self._init_peers()
+        if os.environ.get("WINEX_AUTO_BLOCK") == "1":
+            self.start_fallback_producer()
         try:
             os.chmod(db_path, 0o600)
         except Exception:
@@ -332,6 +338,10 @@ class WinexBlockchain:
         now = time.time()
         last_ts = rows[0]["timestamp"]
         elapsed_since_last = max(0.0, now - last_ts)
+
+        # 45 minutes without a block: minimum difficulty so the next block is found right away.
+        if elapsed_since_last >= AUTO_BLOCK_AFTER:
+            return MIN_DIFFICULTY_TARGET, 0.01
 
         active_deltas = []
         for i in range(len(rows) - 1):
@@ -723,6 +733,109 @@ class WinexBlockchain:
             })
         except Exception:
             pass
+
+    def produce_fallback_block(self) -> Optional[int]:
+        """Mine a zero-reward block at minimum difficulty when no block was found for AUTO_BLOCK_AFTER seconds.
+
+        The hash is a real PoW hash that meets the target; the coinbase pays 0 WNX, so no coins are
+        created and the mining pool is untouched. Pending mempool transactions are confirmed.
+        """
+        with self.lock:
+            cur = self.conn.cursor()
+            cur.execute("SELECT * FROM blocks ORDER BY block_index DESC LIMIT 1")
+            last = cur.fetchone()
+            now = time.time()
+            if not last or now - last["timestamp"] < AUTO_BLOCK_AFTER:
+                return None
+            new_idx = last["block_index"] + 1
+            prev_hash = last["hash"]
+            miner = GENESIS_VAULT_ADDR
+
+            # Pick valid transactions without writing anything until a nonce is found.
+            cur.execute("SELECT * FROM mempool ORDER BY fee DESC, timestamp ASC LIMIT 50")
+            rows = cur.fetchall()
+            pending_bal = {}
+            chosen, dropped = [], []
+            for r in rows:
+                s_addr = r["sender"]
+                cost = round(float(r["amount"]) + float(r["fee"]), 8)
+                bal = pending_bal.get(s_addr, self.get_balance(s_addr))
+                if bal < cost:
+                    dropped.append(r["tx_id"])
+                    continue
+                pending_bal[s_addr] = round(bal - cost, 6)
+                chosen.append(r)
+
+            tx_ids = [r["tx_id"] for r in chosen]
+            merkle = hashlib.sha256(":".join([f"block_{new_idx}_merkle"] + tx_ids).encode("utf-8")).hexdigest()
+            target_hex = MIN_DIFFICULTY_TARGET
+            found_nonce, found_hash = 0, ""
+            for n in range(1, 5_000_000):
+                h = compute_pow_hash(new_idx, prev_hash, merkle, miner, now, n)
+                if h <= target_hex:
+                    found_nonce, found_hash = n, h
+                    break
+            if not found_hash:
+                return None
+
+            coinbase_tx = {
+                "tx_id": hashlib.sha256(f"COINBASE_{miner}_{new_idx}_{now}".encode()).hexdigest(),
+                "sender": "COINBASE",
+                "recipient": miner,
+                "amount": 0.0,
+                "fee": 0.0,
+                "timestamp": now,
+                "signature": "SYSTEM_NETWORK_SETTLEMENT"
+            }
+            with self.conn:
+                for tx_id in dropped:
+                    self.conn.execute("DELETE FROM mempool WHERE tx_id = ?", (tx_id,))
+                tx_list = []
+                for r in chosen:
+                    t_amt = round(float(r["amount"]), 8)
+                    t_fee = round(float(r["fee"]), 8)
+                    s_bal = self.get_balance(r["sender"])
+                    self.conn.execute("INSERT OR REPLACE INTO balances VALUES (?, ?)", (r["sender"], round(s_bal - t_amt - t_fee, 6)))
+                    r_bal = self.get_balance(r["recipient"])
+                    self.conn.execute("INSERT OR REPLACE INTO balances VALUES (?, ?)", (r["recipient"], round(r_bal + t_amt, 6)))
+                    self.conn.execute("DELETE FROM mempool WHERE tx_id = ?", (r["tx_id"],))
+                    self.conn.execute(
+                        "INSERT OR REPLACE INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (r["tx_id"], new_idx, r["sender"], r["recipient"], t_amt, t_fee, float(r["timestamp"]), r["signature"], r["pub_key"])
+                    )
+                    tx_list.append(dict(r))
+                committed_all = [coinbase_tx] + tx_list
+                self.conn.execute(
+                    "INSERT INTO blocks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (new_idx, found_hash, prev_hash, merkle, found_nonce, MINING_DIFFICULTY, now,
+                     len(committed_all), miner, json.dumps(committed_all))
+                )
+                self.conn.execute(
+                    "INSERT INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (coinbase_tx["tx_id"], new_idx, coinbase_tx["sender"], coinbase_tx["recipient"],
+                     0.0, 0.0, now, coinbase_tx["signature"], None)
+                )
+
+        try:
+            self.broadcast_to_peers("/p2p/receive_block", {
+                "block_index": new_idx, "miner_address": miner, "nonce": found_nonce,
+                "timestamp": now, "hash": found_hash
+            })
+        except Exception:
+            pass
+        return new_idx
+
+    def start_fallback_producer(self, interval: float = 15.0):
+        def _loop():
+            while True:
+                time.sleep(interval)
+                try:
+                    idx = self.produce_fallback_block()
+                    if idx:
+                        print(f"[auto-block] #{idx} produced after {int(AUTO_BLOCK_AFTER // 60)} min without a block", flush=True)
+                except Exception as e:
+                    print(f"[auto-block] error: {e}", flush=True)
+        threading.Thread(target=_loop, daemon=True, name="winex-auto-block").start()
 
     def get_latest_blocks(self, limit: int = 15) -> List[Dict]:
         limit = max(1, min(100, int(limit)))
