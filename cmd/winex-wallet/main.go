@@ -3121,7 +3121,7 @@ async function doSendTransaction() {
     }
 
     if (res.ok && (d.status === 'ok' || d.success || d.tx_id)) {
-      out.innerText = "Transaction Broadcast Confirmed (0.0000 WNX Fee) • TXID: " + (d.tx_id || 'Accepted');
+      out.innerText = "Sent \u2014 waiting for the next block (balance updates when mined, please do not send again) \u2022 TXID: " + (d.tx_id || 'Accepted');
       out.style.color = "var(--accent-green)";
       document.getElementById('inpRecipient').value = '';
       if (document.getElementById('sendDestAccount')) document.getElementById('sendDestAccount').value = '';

@@ -1542,6 +1542,29 @@ class NetworkPollerWorker(QThread):
                 local_txs = []
         if not isinstance(local_txs, list):
             local_txs = []
+        # Promote our own Pending sends to Confirmed once they are in a block.
+        changed = False
+        for tx in local_txs:
+            if tx.get("status") != "Pending" or not tx.get("tx_hash"):
+                continue
+            for node in self.candidate_nodes:
+                try:
+                    r = requests.get(f"{node.rstrip('/')}/api/tx/{tx['tx_hash']}", timeout=2.0)
+                    if r.status_code == 200:
+                        if r.json().get("status") == "confirmed":
+                            tx["status"] = "Confirmed"
+                            changed = True
+                        break
+                except Exception:
+                    continue
+        if changed:
+            try:
+                tmp_path = os.path.join(WALLET_DIR, f".tx_tmp_{os.getpid()}_{secrets.token_hex(4)}.json")
+                with open(tmp_path, "w", encoding="utf-8") as f:
+                    json.dump(local_txs, f, indent=2)
+                os.replace(tmp_path, tx_hist_path)
+            except Exception:
+                pass
         try:
             r_tx = requests.get("http://127.0.0.1:8081/api/wallet/history", timeout=1.0)
             if r_tx.status_code == 200:
@@ -2295,15 +2318,18 @@ class WinexWalletApp(QMainWindow):
             "fee": 0.0,
             "memo": memo_txt,
             "timestamp": int(time.time()),
-            "status": "Confirmed"
+            "status": "Pending"
         }
         record_local_transaction(tx_rec)
         self.clear_send_form()
         self.poll_network_data()
         QMessageBox.information(
             self,
-            "Transaction Confirmed",
-            f"Transaction successfully signed and committed on-chain!\n\nTXID: {tx_id[:32]}...\nAmount: {amt:,.4f} WNX\nRecipient: {recip}"
+            "Transaction Sent",
+            f"Your transaction was accepted by the network and is waiting for the next block.\n\n"
+            f"Amount: {amt:,.4f} WNX\nRecipient: {recip}\nTXID: {tx_id[:32]}...\n\n"
+            f"Balances update as soon as it is mined (90 s blocks from #1,200). "
+            f"It is shown as Pending in History until then. Please do not send it again."
         )
 
     def on_tx_broadcast_error(self, err: str):
