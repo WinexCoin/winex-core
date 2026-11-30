@@ -154,9 +154,13 @@ class WinexBlockchain:
                     amount REAL,
                     fee REAL,
                     timestamp REAL,
-                    signature TEXT
+                    signature TEXT,
+                    pub_key TEXT
                 )
             """)
+            tx_cols = [c[1] for c in self.conn.execute("PRAGMA table_info(transactions)").fetchall()]
+            if "pub_key" not in tx_cols:
+                self.conn.execute("ALTER TABLE transactions ADD COLUMN pub_key TEXT")
             self.conn.execute("""
                 CREATE TABLE IF NOT EXISTS balances (
                     address TEXT PRIMARY KEY,
@@ -302,9 +306,9 @@ class WinexBlockchain:
                 (0, b_hash, prev_hash, merkle, nonce, diff, timestamp, 1, "GENESIS_NODE", json.dumps([genesis_tx]))
             )
             self.conn.execute(
-                "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (genesis_tx["tx_id"], 0, genesis_tx["sender"], genesis_tx["recipient"],
-                 genesis_tx["amount"], genesis_tx["fee"], genesis_tx["timestamp"], genesis_tx["signature"])
+                 genesis_tx["amount"], genesis_tx["fee"], genesis_tx["timestamp"], genesis_tx["signature"], None)
             )
             self.conn.execute(
                 "INSERT OR REPLACE INTO balances (address, balance) VALUES (?, ?)",
@@ -431,6 +435,7 @@ class WinexBlockchain:
                     "amount": float(r["amount"]),
                     "fee": float(r["fee"]),
                     "timestamp": float(r["timestamp"]),
+                    "pub_key": r["pub_key"],
                     "signature": r["signature"]
                 }
                 txs.append(tx)
@@ -486,8 +491,8 @@ class WinexBlockchain:
                 )
                 for t in committed_txs:
                     self.conn.execute(
-                        "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (t["tx_id"], block_index, t["sender"], t["recipient"], t["amount"], t["fee"], t["timestamp"], t["signature"])
+                        "INSERT INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (t["tx_id"], block_index, t["sender"], t["recipient"], t["amount"], t["fee"], t["timestamp"], t["signature"], t.get("pub_key"))
                     )
                 miner_bal = self.get_balance(miner_address)
                 self.conn.execute("INSERT OR REPLACE INTO balances VALUES (?, ?)", (miner_address, round(miner_bal + actual_reward + valid_fees, 6)))
@@ -656,8 +661,8 @@ class WinexBlockchain:
                     self.conn.execute("INSERT OR REPLACE INTO balances VALUES (?, ?)", (r_addr, round(r_bal + t_amt, 6)))
                     self.conn.execute("DELETE FROM mempool WHERE tx_id = ?", (r["tx_id"],))
                     self.conn.execute(
-                        "INSERT OR REPLACE INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (r["tx_id"], new_idx, s_addr, r_addr, t_amt, t_fee, float(r["timestamp"]), r["signature"])
+                        "INSERT OR REPLACE INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (r["tx_id"], new_idx, s_addr, r_addr, t_amt, t_fee, float(r["timestamp"]), r["signature"], r["pub_key"])
                     )
                     tx_list.append(dict(r))
                     committed_tx_ids.append(r["tx_id"])
@@ -699,9 +704,9 @@ class WinexBlockchain:
                     (new_idx, found_hash, prev_hash, merkle, found_nonce, 6, now, len(committed_all), miner, json.dumps(committed_all))
                 )
                 self.conn.execute(
-                    "INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (coinbase_tx["tx_id"], new_idx, coinbase_tx["sender"], coinbase_tx["recipient"],
-                     coinbase_tx["amount"], coinbase_tx["fee"], coinbase_tx["timestamp"], coinbase_tx["signature"])
+                     coinbase_tx["amount"], coinbase_tx["fee"], coinbase_tx["timestamp"], coinbase_tx["signature"], None)
                 )
 
         # Broadcast newly confirmed block to all peers
@@ -900,9 +905,9 @@ class WinexBlockchain:
                                     self.conn.execute("INSERT OR REPLACE INTO balances VALUES (?, ?)", (t["recipient"], round(r_bal + amt, 6)))
                                     self.conn.execute("DELETE FROM mempool WHERE tx_id = ?", (t["tx_id"],))
                                     self.conn.execute(
-                                        "INSERT OR REPLACE INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                        "INSERT OR REPLACE INTO transactions (tx_id, block_index, sender, recipient, amount, fee, timestamp, signature, pub_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                         (t["tx_id"], b["block_index"], t["sender"], t["recipient"],
-                                         amt, fee, float(t["timestamp"]), t["signature"])
+                                         amt, fee, float(t["timestamp"]), t["signature"], t.get("pub_key"))
                                     )
                                     committed_txs.append(t)
 
