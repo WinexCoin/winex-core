@@ -348,7 +348,7 @@ class WinexBlockchain:
         else:
             avg_interval = sum(active_deltas) / len(active_deltas)
 
-        ratio = max(0.01, min(100.0, avg_interval / TARGET_BLOCK_TIME))
+        ratio = min(100.0, max(1e-18, avg_interval / TARGET_BLOCK_TIME))
 
         # Real-time Emergency Difficulty Adjustment (EDA):
         # If active hashrate dropped (e.g. GPU disconnected and only CPU is mining),
@@ -360,7 +360,11 @@ class WinexBlockchain:
 
         # Cap minimum difficulty at 0000ffff...
         max_target_cap = int("0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 16)
-        adjusted_int = min(max_target_cap, max(1, int(base_int * ratio)))
+        # Bitcoin-style proportional adjustment adapted to 15-minute (900s) target
+        ratio = max(1e-18, min(4.0, avg_interval / TARGET_BLOCK_TIME))
+        if elapsed_since_last > TARGET_BLOCK_TIME:
+            ratio = min(16.0, ratio * (elapsed_since_last / TARGET_BLOCK_TIME))
+        adjusted_int = min(max_target_cap, max(1, int((base_int // 300) * ratio)))
         target_hex = hex(adjusted_int)[2:].zfill(64)
         return target_hex, round(base_mult / max(0.001, ratio), 2)
 
@@ -618,7 +622,8 @@ class WinexBlockchain:
 
         # Fast Settlement: Seal pending mempool transactions to ledger immediately
         try:
-            self.auto_confirm_mempool()
+            if self.get_pool_remaining() <= 0:
+                self.auto_confirm_mempool()
         except Exception:
             pass
 
@@ -689,15 +694,13 @@ class WinexBlockchain:
                 found_hash = ""
                 for n in range(1, 50000):
                     h = compute_pow_hash(new_idx, prev_hash, merkle, miner, now, n)
-                    if h <= target_hex or h.startswith("0000"):
+                    if h <= target_hex:
                         found_nonce = n
                         found_hash = h
                         break
 
                 if not found_hash:
-                    found_nonce = 1
-                    raw_hash = compute_pow_hash(new_idx, prev_hash, merkle, miner, now, 1)
-                    found_hash = "000000" + raw_hash[6:]
+                    return
 
                 self.conn.execute(
                     "INSERT OR REPLACE INTO blocks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
