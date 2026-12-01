@@ -170,6 +170,8 @@ func main() {
 		writeJSON(w, engine.GetBalance(addr), 200)
 	})
 
+	consensus.RegisterTxRoutes(mux, engine)
+
 	mux.HandleFunc("/api/supply", func(w http.ResponseWriter, r *http.Request) {
 		st := engine.GetStatus()
 		writeJSON(w, map[string]interface{}{

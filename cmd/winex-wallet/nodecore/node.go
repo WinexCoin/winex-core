@@ -40,6 +40,8 @@ func Run(host string, port int) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = consensus.WriteJSON(w, engine.GetBalance(strings.TrimPrefix(r.URL.Path, "/api/balance/")), 200)
 	})
+	consensus.RegisterTxRoutes(mux, engine)
+
 	mux.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = consensus.WriteJSON(w, engine.GetStatus(), 200)
