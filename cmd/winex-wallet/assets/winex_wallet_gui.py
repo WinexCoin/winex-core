@@ -3391,7 +3391,11 @@ class WinexWalletApp(QMainWindow):
                         continue
                     ts = float(b.get("timestamp") or 0.0)
                     miner = b.get("miner", "Unknown")
-                    reward = float(b.get("reward") or 40.0)
+                    reward = b.get("reward")
+                    if reward is None:
+                        _eq = 1200 + (b_idx - 1200) // 10 if b_idx >= 1200 else b_idx
+                        reward = (4.0 if b_idx >= 1200 else 40.0) / (2 ** ((_eq - 1) // 125000))
+                    reward = float(reward)
                     is_mine = (miner in user_addrs)
                     state_lbl = "Mined (You)" if is_mine else "Mined"
                     color_hex = "#22c55e" if is_mine else "#10b981"

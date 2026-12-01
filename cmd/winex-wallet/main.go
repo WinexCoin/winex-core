@@ -2881,7 +2881,7 @@ function renderHistoryTable() {
       const isMyMiner = (myAccountsList || []).some(a => a.address && a.address.toLowerCase() === miner.toLowerCase());
       miner = miner.replace(/[^A-Za-z0-9]/g, '');
       const safeMiner = escapeHtml(miner);
-      let reward = Number(b.reward) || 40.0;
+      let reward = Number(b.reward); if (!(reward > 0)) { const eq = idx >= 1200 ? 1200 + Math.floor((idx - 1200) / 10) : idx; reward = (idx >= 1200 ? 4 : 40) / Math.pow(2, Math.floor((eq - 1) / 125000)); }
 
       let timeStr = '-';
       if (b.timestamp) {
