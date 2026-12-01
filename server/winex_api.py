@@ -3496,6 +3496,18 @@ def telemetry_page():
         <td>Returns confirmed WNX balance for the specified cryptographic address.</td>
       </tr>
       <tr>
+        <td class="mono" style="color:var(--text-main);">GET /api/address/{address}/txs?limit=50</td>
+        <td>Returns the address balance and its transaction history (newest first, max 200), each with confirmations and status (confirmed / unconfirmed).</td>
+      </tr>
+      <tr>
+        <td class="mono" style="color:var(--text-main);">GET /api/transaction/{tx_id}</td>
+        <td>Returns a single transaction with block height, block hash, confirmations and status. 404 if unknown.</td>
+      </tr>
+      <tr>
+        <td class="mono" style="color:var(--text-main);">POST /rpc</td>
+        <td>Bitcoin-compatible JSON-RPC for exchanges and pools (getblockcount, getblock, getbalance, validateaddress, sendrawtransaction, getblocktemplate, submitblock...).</td>
+      </tr>
+      <tr>
         <td class="mono" style="color:var(--text-main);">POST /api/tx/send</td>
         <td>Validates SECP256k1 signature and broadcasts a signed transaction to the mempool.</td>
       </tr>
