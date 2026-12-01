@@ -1082,6 +1082,11 @@ class WinexBlockchain:
         return d
 
     def get_transaction_by_id(self, tx_id: str) -> Optional[Dict]:
+        # Shared sqlite connection: serialise with writers so concurrent requests don't read a torn cursor.
+        with self.lock:
+            return self._get_transaction_by_id_locked(tx_id)
+
+    def _get_transaction_by_id_locked(self, tx_id: str) -> Optional[Dict]:
         tx_id = (tx_id or "").strip()
         cur = self.conn.cursor()
         height = self.get_height()
