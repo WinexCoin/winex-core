@@ -279,8 +279,11 @@ class WinexBlockchain:
     def __init__(self, db_path: str = DB_PATH):
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
         self.lock = threading.Lock()
-        self.conn = sqlite3.connect(db_path, check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        self.db_path = db_path
+        # One SQLite connection per thread: sharing a single connection across the web server's
+        # worker threads caused intermittent "bad parameter or other API misuse" / None-row errors.
+        # The database runs in WAL mode, so per-thread readers do not block the writer.
+        self._tl = threading.local()
         with self.lock:
             with self.conn:
                 self.conn.execute("PRAGMA journal_mode=WAL;")
@@ -296,6 +299,16 @@ class WinexBlockchain:
             os.chmod(db_path, 0o600)
         except Exception:
             pass
+
+    @property
+    def conn(self):
+        c = getattr(self._tl, "c", None)
+        if c is None:
+            c = sqlite3.connect(self.db_path, timeout=30)
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA busy_timeout=5000;")
+            self._tl.c = c
+        return c
 
     def _init_db(self):
         with self.conn:
