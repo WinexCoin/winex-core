@@ -10,7 +10,7 @@
 | **Block Subsidy** | **4.0 WNX** (40.0 WNX before #1,200) | Distributed exclusively to valid PoW miners |
 | **Halving Schedule** | **1,250,000 Blocks** | Block subsidy halves every ~3.56 years |
 | **PoW Mining Pool** | **10,000,000 WNX** | 100% reserved for block discovery rewards |
-| **Genesis Ecosystem Vault** | **2,100,000 WNX** | Ecosystem reserve, liquidity provisioning & grants |
+| **Genesis Ecosystem Vault** | **2,100,000 WNX** | Genesis allocation controlled by the project founder (not locked on-chain): ecosystem reserve, liquidity provisioning & grants |
 | **Max Supply Hard Cap** | **12,100,000 WNX** | Hardcoded immutable consensus limit |
 | **Minimum Unit** | **0.00000001 WNX** | Fractional divisibility (8 decimal precision, Satoshi equivalent) |
 | **Difficulty Retargeting** | **LWMA, 30 Blocks** | Per-block, with 180s–360s emergency difficulty decay |
@@ -59,5 +59,5 @@ All arithmetic is integer-only and identical in the Go node (`pkg/consensus/fork
    - $\Delta \le 180$: required target $= B_H$.
    - $180 < \Delta < 360$: required target $= B_H \cdot 2^{\lceil (\Delta - 180)/30 \rceil}$ (doubles every 30 seconds).
    - $\Delta \ge 360$: required target $= \text{Target}_{\text{cap}}$ (`0000ffff…`), the minimum difficulty.
-   The result is always clamped to $\text{Target}_{\text{cap}}$; the block hash must be a real double SHA-256 PoW hash $\le$ the required target.
+   The result is always clamped to $\text{Target}_{\text{cap}}$; the block hash must be a real salted SHA-256 PoW hash $\le$ the required target.
 3. **Templates and Stratum** compute the target with the current time, and both Stratum servers push a new job as soon as the target becomes at least twice as easy, so miners switch to the lowered target immediately.

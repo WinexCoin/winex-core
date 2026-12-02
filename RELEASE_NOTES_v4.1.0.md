@@ -31,7 +31,7 @@ Measured from the parent block's timestamp:
 - **180–360 s:** the target doubles every 30 s.
 - **≥ 360 s:** minimum-difficulty floor (`0000ffff…`), so any active miner finds the block almost immediately.
 
-Every block still needs a real double SHA-256 Proof-of-Work hash meeting its target; nothing is bypassed. The median-time-past and 120-second future-drift rules prevent miners from faking elapsed time to trigger the decay.
+Every block still needs a real salted SHA-256 Proof-of-Work hash meeting its target; nothing is bypassed. The median-time-past and 120-second future-drift rules prevent miners from faking elapsed time to trigger the decay.
 
 ### Templates and Stratum
 `/api/mining/template`, `getblocktemplate` and both Stratum servers (Go `pkg/consensus/stratum.go`, Python `server/winex_stratum.py`) compute the target from the current time. They push a new job as soon as the target becomes at least twice as easy, which happens at every decay step and at the 360 s floor.

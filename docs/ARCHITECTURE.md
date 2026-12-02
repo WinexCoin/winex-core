@@ -24,7 +24,7 @@ graph TD
 ## Component Architecture
 
 ### 1. WINEX Node (`cmd/winex-node`)
-- **Consensus Engine:** Validates double-pass SHA-256 PoW blocks, verifies deterministic Merkle roots, enforces immutable halving schedules, and prevents reorganization attacks beyond `MAX_REORG_DEPTH = 10`.
+- **Consensus Engine:** Validates salted SHA-256 PoW blocks, verifies deterministic Merkle roots, enforces immutable halving schedules, and prevents reorganization attacks beyond `MAX_REORG_DEPTH = 10`.
 - **Transaction Engine:** Verifies secp256k1 ECDSA digital signatures, ensures deterministic address derivation (`WNX` + SHA256 prefix), executes balance checks, and defends against replay attacks using active signature registries.
 - **P2P Networking:** Automatic NAT-P2P port mapping with UPnP, LAN peer broadcast discovery (`239.255.255.250:1900`), and safe public peer mesh validation with strict RFC 1918 / loopback SSRF rejection.
 - **JSON-RPC & REST API:** Standard Bitcoin-compatible JSON-RPC (`getinfo`, `getblock`, `getbalance`, `sendrawtransaction`, `getmininginfo`) plus high-throughput REST endpoints.
@@ -37,7 +37,7 @@ graph TD
 
 ### 3. WINEX Dedicated Miner (`cmd/winex-miner`)
 - **Dual Engine:** OpenCL 3.0 GPU Hardware Acceleration (NVIDIA CUDA / AMD Radeon / Intel Arc) and multi-core parallel CPU workers.
-- **Consensus Hash:** Double-pass SHA-256 with deterministic address-bound salt:
+- **Consensus Hash:** Salted SHA-256 (three SHA-256 invocations) with deterministic address-bound salt:
   $$\text{Hash}_1 = \text{SHA256}(\text{Index} : \text{PrevHash} : \text{Merkle} : \text{Miner} : \text{Timestamp} : \text{Nonce})$$
   $$\text{Salt} = \text{SHA256}(\text{Miner} + \text{Prefix}_{16})$$
   $$\text{PowHash} = \text{SHA256}(\text{Hash}_1 + \text{Salt})$$

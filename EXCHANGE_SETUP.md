@@ -64,6 +64,6 @@ Endpoint: `POST http://127.0.0.1:8081/` (or `/rpc`) with `Content-Type: applicat
 
 ## 4. Tokenomics & Supply Verification
 - **Total Maximum Hardcap:** `12,100,000 WNX`
-- **PoW Mining Pool:** `10,000,000 WNX` (Double SHA-256; v4.1.0 from block #1,200: 90s block target, 4 WNX reward, halving every 1,250,000 blocks — 900s / 40 WNX before the fork)
-- **Genesis Ecosystem & Liquidity Reserve:** `2,100,000 WNX` (`WNX5B15097CB2203643C472AB992FA9FB1A`)
+- **PoW Mining Pool:** `10,000,000 WNX` (Salted SHA-256, 3 invocations; v4.1.0 from block #1,200: 90s block target, 4 WNX reward, halving every 1,250,000 blocks — 900s / 40 WNX before the fork)
+- **Genesis Ecosystem & Liquidity Reserve:** `2,100,000 WNX` (`WNX5B15097CB2203643C472AB992FA9FB1A`) — genesis allocation controlled by the project founder, not locked on-chain
 - **Public Supply API:** `GET /api/circulating_supply`

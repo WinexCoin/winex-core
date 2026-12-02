@@ -28,7 +28,7 @@ WINEX rejects Proof-of-Stake and permissioned validation models in favor of obje
 ### 1.1 Fundamental Design Pillars
 1. **Thermodynamic Security:** Consensus state transitions require real-world energy expenditure, ensuring mathematical immutability and resistance to political or arbitrary state alteration.
 2. **Absolute Supply Scarcity:** A permanent hard cap of 12,100,000 WNX hardcoded into the consensus engine with zero inflation mechanisms beyond the deterministic mining curve.
-3. **Transparent On-Chain Reserve:** Full disclosure of the Genesis Ecosystem Vault (2.1M WNX) on-chain, eliminating hidden founder allocations, team dump vectors, or deceptive zero-premine marketing claims.
+3. **Transparent On-Chain Reserve:** Full on-chain disclosure of the Genesis Ecosystem Vault (2.1M WNX), a founder-controlled allocation. The reserve is not locked on-chain and its use depends on the project founder.
 4. **Non-Custodial Privacy by Design:** Complete absence of behavioral tracking, KYC requirements, or server-side telemetry across all official node, miner, and wallet distributions.
 5. **Exchange & Pool Interoperability:** Native adherence to Bitcoin Core JSON-RPC standards, allowing automated integration with institutional exchanges, custody providers, and stratum mining software.
 
@@ -82,8 +82,9 @@ If an incoming alternative chain branch diverges from the local active chain at 
 
 ## 3. Consensus Engine & Proof-of-Work Cryptography
 
-WINEX achieves Nakamoto consensus through compute-heavy, double-pass SHA-256 Proof-of-Work:
-$$\text{Hash} = \text{SHA-256}(\text{SHA-256}(\text{BlockHeader}))$$
+WINEX achieves Nakamoto consensus through salted SHA-256 Proof-of-Work. The hash is computed over the canonical header string `index:prev_hash:merkle_root:miner:timestamp:nonce` (timestamp formatted with 4 decimals):
+$$h_1 = \text{SHA-256}(\text{raw}), \quad s = \text{SHA-256}(\text{Miner} \,\|\, \text{raw}[0{:}16]), \quad \text{Hash} = \text{SHA-256}(\text{hex}(h_1) \,\|\, \text{hex}(s))$$
+This is three SHA-256 invocations, not a plain double SHA-256 as used by Bitcoin.
 
 ### 3.1 Block Header Data Structure
 A candidate block header consists of seven deterministic fields concatenated into a canonical serialized payload:
@@ -91,15 +92,15 @@ A candidate block header consists of seven deterministic fields concatenated int
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `Index` | `int64` | Monotonically incrementing block height ($h = 0, 1, 2, \dots$) |
-| `PrevHash` | `string` (64 hex) | Cryptographic double-SHA256 hash of the immediate parent block |
+| `PrevHash` | `string` (64 hex) | Cryptographic PoW hash of the immediate parent block |
 | `MerkleRoot` | `string` (64 hex) | Merkle tree root hash computed from all committed transactions |
 | `Miner` | `string` (35 chars) | Canonical `WNX...` address entitled to the block coinbase subsidy |
-| `Timestamp` | `float64` / `int64` | UNIX epoch timestamp (seconds precision) |
+| `Timestamp` | `float64` | UNIX epoch timestamp (serialized with 4 decimal places) |
 | `Difficulty` | `int` | Current difficulty metric (target leading zero threshold) |
 | `Nonce` | `int64` | 64-bit cryptographic arbitrary nonce iterated by miners |
 
 ### 3.2 Proof-of-Work Verification Condition
-A candidate block is mathematically valid if and only if the numerical integer value of its computed double-SHA256 hash is strictly less than the numerical target threshold:
+A candidate block is mathematically valid if and only if the numerical integer value of its computed salted SHA-256 PoW hash is strictly less than the numerical target threshold:
 $$\text{BigInt}(\text{Hash}) < \text{BigInt}(\text{Target})$$
 The baseline default network difficulty requires a hash prefix containing a minimum of 6 leading hexadecimal zeroes (`000000...`), representing an astronomical computational commitment of approximately $2^{24}$ hashes per candidate block under baseline difficulty.
 
@@ -148,7 +149,7 @@ To guarantee the chain never stalls, the required target eases with the block's 
 - between **180 s and 360 s**: the target doubles every 30 seconds;
 - from **360 s**: the target is the minimum-difficulty floor $\text{Target}_{\text{cap}}$, which any active CPU/GPU miner meets almost immediately.
 
-Every block still needs a real double SHA-256 Proof-of-Work hash meeting its target; nothing is bypassed. To stop miners from faking elapsed time, a block timestamp must be greater than the median of the previous 11 timestamps and at most **120 s** ahead of network time. Block templates and Stratum jobs are recomputed as time passes, and miners receive a new job as soon as the target becomes at least twice as easy.
+Every block still needs a real salted SHA-256 Proof-of-Work hash meeting its target; nothing is bypassed. To stop miners from faking elapsed time, a block timestamp must be greater than the median of the previous 11 timestamps and at most **120 s** ahead of network time. Block templates and Stratum jobs are recomputed as time passes, and miners receive a new job as soon as the target becomes at least twice as easy.
 
 ---
 
@@ -185,7 +186,7 @@ The total hard cap of 12.1M WNX is composed of two distinct, transparent on-chai
 ### 5.3 On-Chain Genesis Vault Charter & Purpose
 Unlike predatory projects that disguise developer allocations behind complex token locks or misleading "zero pre-mine" marketing claims, WINEX openly and transparently documents its **2,100,000 WNX Genesis Allocation**.
 
-The Genesis Vault was created in Block 0 and assigned to the public Genesis Reserve address:
+The Genesis Vault was created in Block 0 and assigned to the following Genesis Reserve address, **which is controlled by the project founder** (this is a founder-controlled allocation, i.e. a pre-mine of 2,100,000 WNX, not a community-controlled or time-locked fund):
 $$\textbf{Genesis Vault Address: } \texttt{WNX5B15097CB2203643C472AB992FA9FB1A}$$
 
 #### Mandated Utilization of Genesis Reserve:

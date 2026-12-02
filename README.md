@@ -16,7 +16,7 @@
 - **90-Second Blocks (v4.1.0):** From block **#1,200** the network targets a **90-second** block interval with a per-block LWMA difficulty adjustment and a 180s–360s emergency difficulty decay that guarantees the chain never stalls.
 - **Predictable Halving Protocol:** **4.0 WNX** per 90-second block (40.0 WNX per 900-second block before the fork — identical emission per hour), halving every **1,250,000 blocks** (~3.56 years).
 - **Sub-Satoshi Divisibility:** Minimal transfer granularity down to **0.00000001 WNX** (8 decimal places).
-- **Deterministic Salted PoW:** Double-pass SHA-256 with address-bound salting and per-block LWMA difficulty adjustment with a 180s–360s Emergency Difficulty Decay (Mainnet v4.1.0).
+- **Deterministic Salted PoW:** Salted SHA-256 (three SHA-256 invocations, address-bound salt) and per-block LWMA difficulty adjustment with a 180s–360s Emergency Difficulty Decay (Mainnet v4.1.0).
 - **Sovereign Non-Custodial Architecture:** BIP-39 deterministic seed phrase derivation, cold AES-256-GCM vault encryption, and zero third-party dependencies.
 - **Kernel-Level Memory Hardening:** Proactive RAM zeroization (`purgeSensitiveMemoryLocked`) upon lock and `PR_SET_DUMPABLE=0` anti-ptrace core dump immunity.
 - **P2P Mesh Traversal:** Automatic UPnP router mapping and LAN multicast discovery (`239.255.255.250:1900`) for seamless peer connectivity across NAT/firewalls.
@@ -31,7 +31,7 @@ WINEX is organized into modular subsystems written in Go, operating as a decentr
 flowchart TD
     subgraph Clients["Users & Miners"]
         W[WINEX Wallet<br/>BIP-39 Vault / ECDSA secp256k1]
-        M[WINEX Miner<br/>Double-Pass Salted SHA-256]
+        M[WINEX Miner<br/>Salted SHA-256 PoW]
     end
 
     subgraph NodeEngine["WINEX Core Node (Daemon)"]
@@ -71,7 +71,7 @@ flowchart TD
 
 3. **Mining & Difficulty Consensus:**
    - Miners pull candidate block templates containing pending transactions and the parent block hash.
-   - Hashing utilizes double-pass salted SHA-256: `SHA256(SHA256(BlockHeader + Nonce + MinerAddress))`.
+   - Hashing utilizes salted SHA-256 over the canonical header string: `raw = index:prev_hash:merkle_root:miner:timestamp(%.4f):nonce`, `h1 = SHA256(raw)`, `salt = SHA256(miner + raw[0:16])`, `PoW = SHA256(hex(h1) + hex(salt))` (three SHA-256 invocations; reference: `computePowHash` in Go, `compute_pow_hash` in Python).
    - Since v4.1.0 (block #1,200) difficulty recalculates every block with a 30-block LWMA to hold a 90-second average. If no block appears for 180s the target doubles every 30s, and at 360s it drops to the minimum-difficulty floor (`0000ffff…`) — always with real PoW. Timestamps must exceed the median of the last 11 blocks and may be at most 120s in the future.
 
 ---
@@ -81,7 +81,7 @@ flowchart TD
 | Component | Technology | Description |
 | :--- | :--- | :--- |
 | **Core Systems Language** | **Go (Golang 1.23+)** | High-performance compiled language chosen for concurrent goroutines, zero-overhead garbage collection, and native cross-platform compilation. |
-| **Consensus Cryptography** | **Double-Pass SHA-256** | Salted proof-of-work algorithm engineered for CPU/GPU parallel verification. |
+| **Consensus Cryptography** | **Salted SHA-256 (3 invocations)** | Salted proof-of-work algorithm engineered for CPU/GPU parallel verification. |
 | **Signature Scheme** | **secp256k1 ECDSA** | Industrial-grade elliptic curve cryptography for non-custodial address ownership. |
 | **Key Derivation** | **BIP-39 / PBKDF2** | 12-word mnemonic seed generation with cryptographic key stretching (100,000 iterations). |
 | **Vault Encryption** | **AES-256-GCM** | Authenticated hardware-accelerated symmetric cipher protecting keystores on disk. |
@@ -94,13 +94,13 @@ flowchart TD
 
 | Metric | Specification |
 | :--- | :--- |
-| **Consensus Algorithm** | Double-Pass Salted SHA-256 Proof-of-Work |
+| **Consensus Algorithm** | Salted SHA-256 Proof-of-Work (three SHA-256 invocations) |
 | **Target Block Interval** | 90 seconds (v4.1.0, from block #1,200; 900 seconds before) |
 | **Block Reward** | 4.0 WNX (40.0 WNX per 900s block before #1,200) |
 | **Halving Schedule** | Every 1,250,000 blocks (~3.56 years) |
 | **Difficulty Adjustment** | Per-block LWMA (30 blocks) + 180s–360s emergency decay |
 | **Mineable Subsidy Pool** | **10,000,000 WNX** (issued strictly via PoW mining) |
-| **Genesis Ecosystem Vault** | **2,100,000 WNX** (`WNX5B15097CB2203643C472AB992FA9FB1A`) |
+| **Genesis Ecosystem Vault** | **2,100,000 WNX** (`WNX5B15097CB2203643C472AB992FA9FB1A`) — genesis allocation controlled by the project founder; not locked on-chain |
 | **Max Supply Hard Cap** | **12,100,000 WNX** (`GenesisSupplySat + InitialPoolSat`) |
 | **Minimum Transfer Unit** | **0.00000001 WNX** (8 decimal places) |
 | **Reorganization Guard** | Max Reorg Depth: 10 blocks |
@@ -203,7 +203,7 @@ Options:
 
 ## Security & Auditing
 
-The WINEX Core codebase has been engineered and audited with the following security guarantees:
+The WINEX Core codebase has been engineered with the following security measures. No independent third-party audit report has been published.
 - **Constant-Time Verification:** Public key comparisons and CSRF tokens employ `crypto/subtle.ConstantTimeCompare` to eliminate timing side-channel attacks.
 - **SSRF Defense:** Peer discovery rigorously validates all peer addresses, blocking IPv4/IPv6 private subnets (RFC 1918), loopback, link-local, and internal domain patterns.
 - **Mempool Replay Guard:** Digital signatures are registered in deduplication stores to strictly prevent transaction replay.
