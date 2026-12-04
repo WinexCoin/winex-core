@@ -923,7 +923,7 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{page_seo_title}</title>
-<meta name="description" content="WINEX (WNX) is an autonomous, open-source Layer-1 Proof-of-Work cryptocurrency protocol. Double SHA-256 consensus, 90-second blocks, deterministic block subsidy, 1,250,000-block halving epochs. Zero affiliation with Winex Markets forex.">
+<meta name="description" content="WINEX (WNX) is an autonomous, open-source Layer-1 Proof-of-Work cryptocurrency protocol. Salted SHA-256 consensus, 90-second blocks, deterministic block subsidy, 1,250,000-block halving epochs. Zero affiliation with Winex Markets forex.">
 <meta name="keywords" content="winex, winex coin, winexcoin, WNX, proof of work layer-1, SHA-256 mining, non-custodial wallet, decentralized cryptocurrency, blockchain explorer">
 <meta name="author" content="WINEX Core Protocol">
 <meta name="robots" content="index, follow">
@@ -960,7 +960,7 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
       "@type": "Organization",
       "name": "WINEX Protocol Open Source Community",
       "url": "https://winexcoin.com",
-      "email": "support@winex_core.com",
+      "email": "support@winexcoin.com",
       "description": "Decentralized open-source developer collective maintaining the WINEX (WNX) Layer-1 PoW blockchain protocol.",
       "disambiguatingDescription": "WINEX (WNX) is an independent cryptographic Layer-1 Proof-of-Work protocol. It is NOT affiliated with 'Winex Markets' or any forex/investment platform."
     }},
@@ -1456,9 +1456,9 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
           </div>
           <div>
             <span style="color:var(--text-main); font-weight:600;">Official Support Desk:</span><br>
-            <a href="mailto:support@winex_core.com" style="color:var(--accent-secondary); text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-top:2px;">
+            <a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary); text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-top:2px;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-              support@winex_core.com
+              support@winexcoin.com
             </a>
           </div>
         </div>
@@ -1496,14 +1496,14 @@ def render_layout(title: str, active_tab: str, content: str) -> str:
           <li><a href="/contact">Contact &amp; Support Desk</a></li>
           <li><a href="/terms">Terms &amp; MIT License</a></li>
           <li><a href="/privacy">Zero-KYC &amp; Privacy Policy</a></li>
-          <li><a href="mailto:support@winex_core.com" style="color:var(--accent-secondary);">support@winex_core.com</a></li>
+          <li><a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary);">support@winexcoin.com</a></li>
         </ul>
       </div>
     </div>
 
     <div class="footer-legal-ledger">
       <div>
-        <strong>Regulatory &amp; Non-Financial Advice Notice (MiCA / SEC / SPK Compliance):</strong>
+        <strong>Regulatory &amp; Non-Financial Advice Notice:</strong>
         WINEX (WNX) is an open-source, decentralized cryptographic Proof-of-Work protocol. No Initial Coin Offering (ICO), pre-sale, venture allocation, or investment contract exists. Nothing on this portal constitutes financial, investment, legal, or tax advice. No promises of value, liquidity, or capital yield are expressed or implied.
       </div>
       <div>
@@ -1747,7 +1747,7 @@ def index_page():
   <div>
     <h1 class="hero-headline">Sovereign Proof-of-Work Electronic Cash.</h1>
     <p class="hero-lead">
-      WINEX (WNX) is an autonomous, non-custodial Layer-1 cryptocurrency protocol operating on deterministic double SHA-256 Proof-of-Work. Engineered without venture capital lockups or administrative master keys, it enforces a strictly capped finite issuance with algorithmic block reward halvings every 1,250,000 blocks (90-second blocks since v4.1.0).
+      WINEX (WNX) is an autonomous, non-custodial Layer-1 cryptocurrency protocol operating on salted SHA-256 Proof-of-Work. Engineered without venture capital or administrative master keys, it enforces a strictly capped finite issuance with algorithmic block reward halvings every 1,250,000 blocks (90-second blocks since v4.1.0).
     </p>
     <div class="btn-row">
       <a href="/download" class="btn-primary">Download Suite</a>
@@ -1822,7 +1822,7 @@ def index_page():
     </div>
     <div class="editorial-body">
       <p>
-        WINEX eliminates administrative privileges, emergency pause switches, and contract upgrade proxies. Every single WNX unit enters circulation exclusively through competitive double SHA-256 Proof-of-Work block discovery.
+        WINEX eliminates administrative privileges, emergency pause switches, and contract upgrade proxies. Apart from the 2,100,000 WNX genesis allocation (controlled by the project founder), every WNX unit enters circulation through competitive salted SHA-256 Proof-of-Work block discovery.
       </p>
       <p>
         Autonomous difficulty retargeting calibrates the cryptographic target to maintain a 90-second average block interval regardless of global hashrate fluctuations (v4.1.0 per-block LWMA retarget with 180s&ndash;360s emergency difficulty decay), locking each 1,250,000-block halving epoch to its mathematical schedule.
@@ -1883,7 +1883,7 @@ def index_page():
       </p>
       <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:16px;">
         <a href="/legal" class="btn btn-secondary" style="font-size:13.5px;">⚖️ Regulatory &amp; Legal Disclosures</a>
-        <a href="/contact" class="btn btn-secondary" style="font-size:13.5px;">✉️ Contact &amp; Support Desk (support@winex_core.com)</a>
+        <a href="/contact" class="btn btn-secondary" style="font-size:13.5px;">✉️ Contact &amp; Support Desk (support@winexcoin.com)</a>
       </div>
     </div>
   </div>
@@ -2583,7 +2583,7 @@ def architecture_page():
       </tr>
       <tr>
         <td>Proof-of-Work Algorithm</td>
-        <td class="mono" style="color:var(--text-main);">Double SHA-256 (SHA256d)</td>
+        <td class="mono" style="color:var(--text-main);">Salted SHA-256 (3 SHA-256 invocations)</td>
         <td>Deterministic header nonce search</td>
       </tr>
       <tr>
@@ -2623,11 +2623,11 @@ def architecture_page():
 <div class="editorial-section">
   <div class="editorial-row">
     <div>
-      <h2 class="editorial-title">Double SHA-256 &amp; Difficulty Retargeting</h2>
+      <h2 class="editorial-title">Salted SHA-256 &amp; Difficulty Retargeting</h2>
     </div>
     <div class="editorial-body">
       <p>
-        Every block header commits to the previous block hash, Merkle root of validated transactions, Unix timestamp, target difficulty bits, and a 64-bit nonce. Miners iterate nonces until <code>SHA256(SHA256(BlockHeader))</code> falls below the active target threshold.
+        Every block header commits to the previous block hash, Merkle root of validated transactions, Unix timestamp, target difficulty bits, and a 64-bit nonce. Miners iterate nonces until <code>SHA256(SHA256(header) + SHA256(miner + header[0:16]))</code> falls below the active target threshold.
       </p>
       <p>
         When aggregate network hashrate expands, the protocol proportionally tightens target difficulty so blocks cannot be mined faster than the 90-second equilibrium; if no block appears for 180s the target eases every 30s and reaches the minimum-difficulty floor at 360s, so the chain never stalls.
@@ -2689,9 +2689,9 @@ def tokenomics_page():
     <div class="ledger-note">90s target block interval</div>
   </div>
   <div class="ledger-cell">
-    <div class="ledger-label">Pre-Mine / VC Allocation</div>
+    <div class="ledger-label">Genesis Allocation (Pre-Mine)</div>
     <div class="ledger-value" style="color:var(--accent-primary);">2,100,000 WNX</div>
-    <div class="ledger-note">Genesis Ecosystem & Liquidity Vault</div>
+    <div class="ledger-note">Founder-controlled ecosystem &amp; liquidity vault, not locked on-chain</div>
   </div>
 </div>
 
@@ -2768,7 +2768,7 @@ def tokenomics_page():
     </div>
     <div class="editorial-body">
       <p>
-        Every block is a global cryptographic race. Miners compute double SHA-256 hashes over candidate block headers; the first participant or cooperative pool to discover a valid nonce seals the block and receives the <code>4.0000 WNX</code> coinbase subsidy directly.
+        Every block is a global cryptographic race. Miners compute salted SHA-256 hashes over candidate block headers; the first participant or cooperative pool to discover a valid nonce seals the block and receives the <code>4.0000 WNX</code> coinbase subsidy directly.
       </p>
     </div>
   </div>
@@ -2830,7 +2830,7 @@ def roadmap_page():
       <div class="mono" style="font-size:13px; color:var(--accent-primary); margin-top:6px;">Completed</div>
     </div>
     <div class="editorial-body">
-      <p><strong>Double SHA-256 Consensus Engine:</strong> Implemented deterministic Proof-of-Work block validation with dynamic difficulty retargeting (900-second cadence at launch; 90-second cadence with per-block LWMA and 180s&ndash;360s emergency difficulty decay since Mainnet v4.1.0, block #1,200).</p>
+      <p><strong>Salted SHA-256 Consensus Engine:</strong> Implemented deterministic Proof-of-Work block validation with dynamic difficulty retargeting (900-second cadence at launch; 90-second cadence with per-block LWMA and 180s&ndash;360s emergency difficulty decay since Mainnet v4.1.0, block #1,200).</p>
       <p><strong>SECP256k1 Non-Custodial Key Architecture:</strong> Deployed client-side elliptic curve keypair generation, BIP-39 seed derivation, and <code>WNX</code> checksum addressing.</p>
       <p><strong>Deterministic Emission Lock:</strong> Hardcoded the halving epochs (1,250,000 blocks of 90s since v4.1.0) with burned administrative privileges.</p>
     </div>
@@ -2894,7 +2894,7 @@ def whitepaper_page():
     </div>
     <div class="editorial-body">
       <p>
-        WINEX (WNX) is an autonomous, decentralized cryptocurrency protocol engineered to provide non-custodial electronic cash without centralized intermediaries, pre-mined allocations, or corporate administrative keys. The network operates strictly on Proof-of-Work consensus utilizing double SHA-256 computation, enforcing mathematical scarcity with periodic halving epochs.
+        WINEX (WNX) is an autonomous, decentralized cryptocurrency protocol engineered to provide non-custodial electronic cash without centralized intermediaries or corporate administrative keys. A 2,100,000 WNX genesis allocation is controlled by the project founder; all other coins are mined. The network operates on Proof-of-Work consensus utilizing salted SHA-256 computation, enforcing mathematical scarcity with periodic halving epochs.
       </p>
     </div>
   </div>
@@ -2905,7 +2905,7 @@ def whitepaper_page():
     </div>
     <div class="editorial-body">
       <p>
-        Network consensus is achieved through Nakamoto Proof-of-Work. Blocks are chained cryptographically via <code>SHA256(SHA256(BlockHeader))</code> with a target block interval of 90 seconds (v4.1.0, from block #1,200; 900 seconds before).
+        Network consensus is achieved through Nakamoto Proof-of-Work. Blocks are chained cryptographically via <code>SHA256(SHA256(header) + SHA256(miner + header[0:16]))</code> with a target block interval of 90 seconds (v4.1.0, from block #1,200; 900 seconds before).
       </p>
       <p>
         The protocol continuously recalculates target difficulty based on observed block velocity. If aggregate hashrate increases, cryptographic difficulty scales proportionately so that 1,250,000-block halving epochs remain locked to their mathematical cadence.
@@ -2976,19 +2976,15 @@ def legal_page():
       </p>
 
       <p>
-        <strong>1. Universal Jurisdictional Alignment (All Continents):</strong><br>
+        <strong>1. Regulatory Status:</strong><br>
         WINEX (WNX) is an autonomous, open-source Layer-1 Proof-of-Work software protocol engineered and distributed strictly in compliance with global computing standards:
       </p>
       <ul style="padding-left: 20px; line-height: 1.7; color: var(--text-body); margin: 8px 0 16px;">
-        <li><strong>European Union (EU MiCA &amp; GDPR):</strong> Fully complies with EU Markets in Crypto-Assets (MiCA) decentralization criteria. WNX operates without a centralized issuer, foundation treasury, or asset-referenced backing. Fully adheres to GDPR data minimization.</li>
-        <li><strong>United States (SEC &amp; FinCEN):</strong> Satisfies decentralized commodity standards under the Howey test—zero pre-mine, zero token sales, and zero reliance on managerial efforts of an enterprise. Not a money transmitter under FinCEN non-custodial software guidance.</li>
-        <li><strong>United Kingdom &amp; Switzerland:</strong> Meets UK Financial Conduct Authority (FCA) criteria for unbacked exchange/utility tokens and Swiss FINMA utility token guidelines.</li>
-        <li><strong>Turkey &amp; Regional Frameworks:</strong> Complies with Capital Markets Law No. 6362 &amp; 7518 and MASAK regulations. WINEX is strictly <em>NOT</em> a Crypto Asset Service Provider (CASP), custodial depository, broker-dealer, or fund manager.</li>
-        <li><strong>Asia-Pacific &amp; Global (Japan FSA, Singapore MAS):</strong> Decentralized peer-to-peer computing software. Pure mining consensus with zero centralized custodial operations.</li>
+        <li>WINEX has not obtained any regulatory opinion, license or legal review in any jurisdiction. Nothing on this site is a statement of regulatory compliance or legal advice. Users are responsible for following the laws that apply to them.</li>
       </ul>
 
       <p>
-        <strong>2. Zero Fundraising, Pre-Mine, or Deposit Collection:</strong><br>
+        <strong>2. No Fundraising or Deposit Collection:</strong><br>
         WINEX has never conducted an Initial Coin Offering (ICO), Initial Exchange Offering (IEO), token pre-sale, or venture capital seed round. The network does NOT accept, hold, or solicit fiat currencies (USD, EUR, TRY, GBP, JPY) or cryptocurrencies.
       </p>
 
@@ -3008,7 +3004,7 @@ def legal_page():
       </p>
 
       <p style="margin-top: 16px; font-size: 13.5px; color: var(--text-muted);">
-        Official Verification Desk: <a href="mailto:support@winex_core.com" style="color:var(--accent-secondary);">support@winex_core.com</a> &bull; Official Web Portal: <a href="https://winexcoin.com" style="color:var(--accent-secondary);">https://winexcoin.com</a>
+        Official Verification Desk: <a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary);">support@winexcoin.com</a> &bull; Official Web Portal: <a href="https://winexcoin.com" style="color:var(--accent-secondary);">https://winexcoin.com</a>
       </p>
     </div>
   </div>
@@ -3024,7 +3020,7 @@ def legal_page():
         WINEX (WNX) is a decentralized, open-source Layer-1 Proof-of-Work cryptographic software protocol. WNX units are generated exclusively by independent nodes solving SHA-256 computational puzzles.
       </p>
       <p>
-        No Initial Coin Offering (ICO), Initial Exchange Offering (IEO), token pre-sale, venture capital distribution, or pooled investment contract has ever been conducted. WNX does not represent equity, debt, shares, voting rights, or a claim on revenue against any legal entity, foundation, or developer group under EU Markets in Crypto-Assets (MiCA), US Securities Act (Howey test), or Turkish Capital Markets Board (SPK) frameworks.
+        No Initial Coin Offering (ICO), Initial Exchange Offering (IEO), token pre-sale, venture capital distribution, or pooled investment contract has ever been conducted. WNX does not represent equity, debt, shares, voting rights, or a claim on revenue against any legal entity, foundation, or developer group. This is not a legal classification; no regulator has reviewed WINEX.
       </p>
     </div>
   </div>
@@ -3234,8 +3230,8 @@ def contact_page():
       </p>
       <div style="margin: 18px 0; padding: 18px 24px; background: rgba(0,0,0,0.5); border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35); display: inline-block;">
         <span style="font-size: 13px; color: var(--text-muted); display: block; margin-bottom: 6px; letter-spacing: 0.05em; text-transform: uppercase;">Primary Inquiries &amp; Technical Support:</span>
-        <a href="mailto:support@winex_core.com" style="font-size: 20px; font-weight: 700; color: #38bdf8; text-decoration: none; font-family: var(--font-mono, monospace);">
-          support@winex_core.com
+        <a href="mailto:support@winexcoin.com" style="font-size: 20px; font-weight: 700; color: #38bdf8; text-decoration: none; font-family: var(--font-mono, monospace);">
+          support@winexcoin.com
         </a>
       </div>
       <p style="font-size: 14px; color: var(--text-muted); line-height: 1.6;">
@@ -3292,7 +3288,7 @@ def contact_page():
         <li>The WINEX team will <strong>NEVER</strong> send unsolicited direct messages (DMs) on Telegram, Discord, X, or email.</li>
         <li>We will <strong>NEVER</strong> ask for funds, wire transfers, crypto deposits, or your private wallet seed phrases.</li>
         <li>We do <strong>NOT</strong> operate managed investment schemes, cloud-mining contracts, or guaranteed return programs.</li>
-        <li>Always verify that emails originate strictly from <code>@winex_core.com</code> and web access is on <code>https://winexcoin.com</code>.</li>
+        <li>Always verify that emails originate strictly from <code>@winexcoin.com</code> and web access is on <code>https://winexcoin.com</code>.</li>
       </ul>
       <p style="margin-top: 16px;">
         For comprehensive regulatory details, visit our <a href="/legal" style="color: var(--accent-secondary); font-weight: 600;">Regulatory &amp; Legal Disclosures &rarr;</a>
@@ -3342,12 +3338,12 @@ def about_page():
         WINEX operates as an autonomous, self-balancing Layer-1 blockchain network:
       </p>
       <ul>
-        <li><strong>Consensus Mechanism:</strong> Deterministic Double-Pass SHA-256 Proof-of-Work.</li>
+        <li><strong>Consensus Mechanism:</strong> Salted SHA-256 Proof-of-Work (three SHA-256 invocations).</li>
         <li><strong>Monetary Model:</strong> Algorithmic block subsidy halving every 1,250,000 blocks (v4.1.0).</li>
         <li><strong>Block Subsidy:</strong> 4.0000 WNX per block from block #1,200 (40.0000 WNX per 900s block before the fork).</li>
         <li><strong>Halving Epochs:</strong> Halving occurs every 1,250,000 blocks (~3.56 years).</li>
         <li><strong>Target Block Time:</strong> 90 seconds with per-block LWMA retarget and 180s&ndash;360s emergency difficulty decay.</li>
-        <li><strong>Zero Pre-mine &amp; Burned Master Keys:</strong> Fair genesis launch with zero developer pre-mine and zero venture capital allocations.</li>
+        <li><strong>Genesis Allocation:</strong> 2,100,000 WNX created in the genesis block and controlled by the project founder (ecosystem &amp; liquidity reserve, not locked on-chain). No venture capital allocation, no ICO or token sale.</li>
         <li><strong>Privacy &amp; Security:</strong> SECP256k1 elliptic curve cryptography, BIP-39 mnemonic derivation, AES-256-GCM encrypted keystore, zero KYC.</li>
       </ul>
     </div>
@@ -3360,7 +3356,7 @@ def about_page():
     <div class="editorial-body">
       <p>
         Official Portal: <a href="https://winexcoin.com" style="color:var(--accent-secondary);">https://winexcoin.com</a><br>
-        Technical Support &amp; Listing Inquiries: <a href="mailto:support@winex_core.com" style="color:var(--accent-secondary);">support@winex_core.com</a><br>
+        Technical Support &amp; Listing Inquiries: <a href="mailto:support@winexcoin.com" style="color:var(--accent-secondary);">support@winexcoin.com</a><br>
         Source Code: MIT Open-Source Protocol
       </p>
     </div>
@@ -3375,7 +3371,7 @@ def api_about():
         "project": "WINEX (WNX)",
         "protocol": "Autonomous Layer-1 Proof-of-Work",
         "official_website": "https://winexcoin.com",
-        "official_email": "support@winex_core.com",
+        "official_email": "support@winexcoin.com",
         "finite_cap": 10000000.0,
         "initial_subsidy": 4.0,
         "halving_interval": 1250000,
